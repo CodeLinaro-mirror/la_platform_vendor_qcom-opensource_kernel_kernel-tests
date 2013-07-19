@@ -47,6 +47,19 @@
 
 #define NUM_REPS_FOR_HEAP_PROFILING 100
 #define NUM_REPS_FOR_REPEATABILITY 100
+#define ION_PRE_ALLOC_SIZE_DEFAULT 0 //0 MB
+#define MAX_PRE_ALLOC_SIZE 5000 // 5000 MB
+
+#define MEMORY_PROF_DEV "/dev/memory_prof"
+#define ION_DEV		"/dev/ion"
+
+/*
+ * Don't change the format of the following line strings. We need to
+ * rely on them for parsing.
+ */
+#define ST_PREFIX_DATA_ROW	"=> "
+#define ST_PREFIX_PREALLOC_SIZE "==> "
+#define ST_PREFIX_NUM_REPS	"===> "
 
 #define SZ_1K				0x00000400
 #define SZ_2K				0x00000800
@@ -71,8 +84,6 @@
 #define SZ_512M				0x20000000
 
 static unsigned int sleepiness;
-
-static int memory_prof_fd;
 
 static void sleepy()
 {
@@ -99,9 +110,9 @@ static int alloc_me_up_some_ion(int *ionfd,
 				struct ion_allocation_data *alloc_data)
 {
 	int rc = 0;
-	*ionfd = open("/dev/ion", O_RDONLY);
+	*ionfd = open(ION_DEV, O_RDONLY);
 	if (*ionfd < 0) {
-		perror("couldn't open /dev/ion");
+		perror("couldn't open " ION_DEV);
 		return *ionfd;
 	}
 
@@ -274,7 +285,7 @@ static void basic_sanity_tests(unsigned long size_mb)
 static int do_map_extra_test(void)
 {
 	int rc = 0;
-	int ionfd;
+	int ionfd, memory_prof_fd;
 	struct memory_prof_map_extra_args args;
 	size_t buffer_length = SZ_1M;
 	struct ion_allocation_data alloc_data = {
@@ -285,16 +296,29 @@ static int do_map_extra_test(void)
 	};
 	struct ion_fd_data fd_data;
 
+	memory_prof_fd = open(MEMORY_PROF_DEV, 0);
+	if (memory_prof_fd < 0) {
+		perror("couldn't open " MEMORY_PROF_DEV);
+		rc = memory_prof_fd;
+		goto out;
+	}
+
+	rc = ioctl(memory_prof_fd, MEMORY_PROF_IOC_CLIENT_CREATE);
+	if (rc) {
+		perror("couldn't do MEMORY_PROF_IOC_CLIENT_CREATE");
+		goto close_memory_prof_fd;
+	}
+
 	rc = alloc_me_up_some_ion(&ionfd, &alloc_data);
 	if (rc)
-		goto out;
+		goto destroy_ion_client;
 
 	fd_data.handle = alloc_data.handle;
 
 	rc = ioctl(ionfd, ION_IOC_SHARE, &fd_data);
 	if (rc) {
 		perror("Couldn't do ION_IOC_SHARE");
-		goto err0;
+		goto ion_free_and_close;
 	}
 
 	args.ionfd = fd_data.fd;
@@ -304,23 +328,32 @@ static int do_map_extra_test(void)
 	rc = ioctl(memory_prof_fd, MEMORY_PROF_IOC_TEST_MAP_EXTRA, &args);
 	if (rc) {
 		perror("couldn't do MEMORY_PROF_IOC_TEST_MAP_EXTRA");
-		goto err0;
+		goto ion_free_and_close;
 	}
 
-err0:
+ion_free_and_close:
 	rc |= ioctl(ionfd, ION_IOC_FREE, &alloc_data.handle);
 	close(ionfd);
+destroy_ion_client:
+	rc |= ioctl(memory_prof_fd, MEMORY_PROF_IOC_CLIENT_DESTROY);
+close_memory_prof_fd:
+	close(memory_prof_fd);
 out:
 	return rc;
 }
 
 
-#define US_TO_MS(us) (us / 1000)
-#define MS_TO_S(ms) (ms / 1000)
-#define S_TO_MS(s) (s * 1000)
-#define MS_TO_US(ms) (ms * 1000)
-#define S_TO_US(s) (s * 1000 * 1000)
+#define US_TO_MS(us) (us / 1000.0)
+#define MS_TO_S(ms) (ms / 1000.0)
+#define S_TO_MS(s) (s * 1000.0)
+#define MS_TO_US(ms) (ms * 1000.0)
+#define S_TO_US(s) (s * 1000 * 1000.0)
 
+/**
+ * timeval_sub - subtracts t2 from t1
+ *
+ * Returns a timeval with the result
+ */
 static struct timeval timeval_sub(struct timeval t1, struct timeval t2)
 {
 	struct timeval diff;
@@ -338,15 +371,90 @@ static struct timeval timeval_sub(struct timeval t1, struct timeval t2)
 }
 
 /**
- * Returns the total time taken for ION_IOC_ALLOC
+ * timeval_ms_diff - gets the difference (in MS) between t1 and t2
+ *
+ * Returns the MS diff between t1 and t2 (t2 - t1)
  */
-static long profile_alloc_for_heap(const char *name, const char *size_string,
-				unsigned int heap_mask,
-				unsigned int flags, unsigned int size,
-				bool quiet)
+static double timeval_ms_diff(struct timeval t1, struct timeval t2)
 {
-	long ms = -1;
-	int ionfd, rc, rc_ioctl;
+	struct timeval tv_result = timeval_sub(t1, t2);
+	return US_TO_MS(tv_result.tv_usec) + S_TO_MS(tv_result.tv_sec);
+}
+
+/**
+ * Free memory in alloc_list
+ */
+void free_mem_list(char **alloc_list)
+{
+	int i = 0;
+	for (i = 0; i < MAX_PRE_ALLOC_SIZE; i++) {
+		if (alloc_list[i] != NULL) {
+			free(alloc_list[i]);
+			alloc_list[i] = NULL;
+		}
+	}
+}
+
+
+/**
+ * Allocate sizemb in alloc_list
+ */
+int alloc_mem_list(char **alloc_list, int sizemb)
+{
+	int i = 0;
+	int alloc_size = 1*1024*1024 * sizeof(char);
+
+	if (sizemb > MAX_PRE_ALLOC_SIZE) {
+		return -1;
+	}
+
+	// Break allocation into 1 MB pieces to ensure
+	// we easily find enough virtually contigous memory
+	for (i = 0; i < sizemb; i++)
+	{
+		alloc_list[i] =(char *) malloc(alloc_size);
+		if (alloc_list[i] == NULL)
+		{
+		    perror("couldn't allocate 1MB");
+		    free_mem_list(alloc_list);
+		    return -1;
+		}
+
+		// Memory must be accessed for it to be page backed.
+		// We may want to randomize the data in the future
+		// to prevent features such as KSM returning memory
+		// to the system.
+		memset(alloc_list[i], 1, alloc_size);
+	}
+	return 0;
+}
+
+
+/**
+ * Returns the total time taken for ION_IOC_ALLOC
+ *
+ * @heap_mask - passed to ION_IOC_ALLOC
+ * @flags - passed to ION_IOC_ALLOC
+ * @size - passed to ION_IOC_ALLOC
+ * @quiet - whether we should suppress alloc failures
+ * @pre_alloc_size - size of memory to malloc before doing the ion alloc
+ * @alloc_ms - [output] time taken (in MS) to complete the ION_IOC_ALLOC
+ * @map_ms - [output] time taken (in MS) to complete the ION_IOC_MAP + mmap
+ * @memset_ms - [output] time taken (in MS) to memset the Ion buffer
+ * @free_ms - [output] time taken (in MS) to complete the ION_IOC_FREE
+ *
+ * Returns 0 on success, 1 on failure.
+ */
+static int profile_alloc_for_heap(unsigned int heap_mask,
+				unsigned int flags, unsigned int size,
+				bool quiet,
+				int pre_alloc_size,
+				double *alloc_ms, double *map_ms,
+				double *memset_ms, double *free_ms)
+{
+	int ionfd, rc, rc2;
+	uint8_t *buf = MAP_FAILED;
+	struct ion_fd_data fd_data;
 	struct timeval tv_before, tv_after, tv_result;
 	struct ion_allocation_data alloc_data = {
 		.align	   = SZ_4K,
@@ -354,10 +462,23 @@ static long profile_alloc_for_heap(const char *name, const char *size_string,
 		.heap_mask = heap_mask,
 		.flags	   = flags,
 	};
-	ionfd = open("/dev/ion", O_RDONLY);
-	if (ionfd < 0) {
-		perror("couldn't open /dev/ion");
+	char *pre_alloc_list[MAX_PRE_ALLOC_SIZE];
+	memset(pre_alloc_list, 0, MAX_PRE_ALLOC_SIZE * sizeof(char *));
+
+	*alloc_ms = 0;
+	*free_ms = 0;
+	if (map_ms) *map_ms = 0;
+	if (memset_ms) *memset_ms = 0;
+
+	if (alloc_mem_list(pre_alloc_list, pre_alloc_size) < 0) {
+		perror("couldn't create pre-allocated buffer");
 		goto out;
+	}
+
+	ionfd = open(ION_DEV, O_RDONLY);
+	if (ionfd < 0) {
+		perror("couldn't open " ION_DEV);
+		goto free_mem_list;
 	}
 
 	rc = gettimeofday(&tv_before, NULL);
@@ -366,29 +487,103 @@ static long profile_alloc_for_heap(const char *name, const char *size_string,
 		goto close_ion;
 	}
 
-	rc_ioctl = ioctl(ionfd, ION_IOC_ALLOC, &alloc_data);
+	rc2 = ioctl(ionfd, ION_IOC_ALLOC, &alloc_data);
 	rc = gettimeofday(&tv_after, NULL);
-	if (rc) {
-		perror("couldn't get time of day");
-		goto close_ion;
-	}
-	if (rc_ioctl) {
+	if (rc2) {
 		if (!quiet)
 			perror("couldn't do ion alloc");
-		rc = rc_ioctl;
+		rc = rc2;
 		goto close_ion;
 	}
+	if (rc) {
+		perror("couldn't get time of day");
+		goto free;
+	}
 
-	tv_result = timeval_sub(tv_after, tv_before);
+	*alloc_ms = timeval_ms_diff(tv_after, tv_before);
 
-	ms = US_TO_MS(tv_result.tv_usec) + S_TO_MS(tv_result.tv_sec);
+	if (map_ms) {
+		rc = gettimeofday(&tv_before, NULL);
+		if (rc) {
+			perror("couldn't get time of day");
+			goto free;
+		}
 
+		fd_data.handle = alloc_data.handle;
+
+		rc = ioctl(ionfd, ION_IOC_MAP, &fd_data);
+		if (rc) {
+			perror("couldn't do ION_IOC_MAP");
+			goto free;
+		}
+
+		buf = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED,
+			fd_data.fd, 0);
+
+		rc2 = gettimeofday(&tv_after, NULL);
+
+		if (buf == MAP_FAILED) {
+			perror("couldn't do mmap");
+			goto fd_data_close;
+		}
+
+		if (rc2) {
+			perror("couldn't get time of day");
+			goto munmap;
+		}
+
+		*map_ms = timeval_ms_diff(tv_after, tv_before);
+	}
+
+	if (memset_ms && buf != MAP_FAILED) {
+		rc = gettimeofday(&tv_before, NULL);
+		if (rc) {
+			perror("couldn't get time of day");
+			goto munmap;
+		}
+
+		memset(buf, 0xA5, size);
+		rc2 = gettimeofday(&tv_after, NULL);
+		if (rc2) {
+			perror("couldn't get time of day");
+			goto munmap;
+		}
+		*memset_ms = timeval_ms_diff(tv_after, tv_before);
+	}
+
+munmap:
+	if (buf != MAP_FAILED)
+		if (munmap(buf, size))
+			perror("couldn't do munmap");
+
+fd_data_close:
+	close(fd_data.fd);
+
+	/*
+	 * Okay, things are about to get messy. We're profiling our
+	 * cleanup, but we might fail some stuff and need to
+	 * cleanup... during cleanup.
+	 */
+
+	rc = gettimeofday(&tv_before, NULL);
+	if (rc)
+		perror("couldn't get time of day");
 free:
 	ioctl(ionfd, ION_IOC_FREE, &alloc_data.handle);
+	rc2 = gettimeofday(&tv_after, NULL);
+	if (!rc) {
+		if (rc2) {
+			perror("couldn't get time of day");
+			goto close_ion;
+		}
+		*free_ms = timeval_ms_diff(tv_after, tv_before);
+	}
 close_ion:
 	close(ionfd);
+free_mem_list:
+	free_mem_list(pre_alloc_list);
 out:
-	return ms;
+	return rc;
 }
 
 static void map_extra_test(void)
@@ -402,37 +597,66 @@ static void map_extra_test(void)
 
 static void profile_kernel_alloc(void)
 {
-	int rc;
+	int rc, memory_prof_fd;
+
+	memory_prof_fd = open(MEMORY_PROF_DEV, 0);
+	if (memory_prof_fd < 0) {
+		perror("couldn't open " MEMORY_PROF_DEV);
+		return;
+	}
 	rc = ioctl(memory_prof_fd, MEMORY_PROF_IOC_TEST_KERNEL_ALLOCS);
 	if (rc)
 		perror("couldn't do MEMORY_PROF_IOC_TEST_KERNEL_ALLOCS");
+	close(memory_prof_fd);
 }
 
 static void print_stats_results(const char *name, const char *cached,
 				const char *size_string,
-				long stats[])
+				double stats[], int reps)
 {
 	int i;
-	float sum = 0, sum_of_squares = 0, average, std_dev;
+	double sum = 0, sum_of_squares = 0, average, std_dev;
 
-	for (i = 0; i < NUM_REPS_FOR_HEAP_PROFILING; ++i) {
+	for (i = 0; i < reps; ++i) {
 		sum += stats[i];
 	}
-	average = sum / NUM_REPS_FOR_HEAP_PROFILING;
+	average = sum / reps;
 
-	for (i = 0; i < NUM_REPS_FOR_HEAP_PROFILING; ++i) {
+	for (i = 0; i < reps; ++i) {
 		sum_of_squares += pow(stats[i] - average, 2);
 	}
-	std_dev = sqrt(sum_of_squares / NUM_REPS_FOR_HEAP_PROFILING);
+	std_dev = sqrt(sum_of_squares / reps);
 
-	printf(" > %s %s %s average: %.2f std_dev: %.2f\n",
+	printf(ST_PREFIX_DATA_ROW " %s %s %s average: %.2f std_dev: %.2f\n",
 		name, cached, size_string, average, std_dev);
 }
 
-static void heap_profiling(void)
+static void print_a_bunch_of_stats_results(const char *name, const char *cached,
+					const char *size_string,
+					double alloc_stats[],
+					double map_stats[],
+					double memset_stats[],
+					double free_stats[],
+					int reps)
+{
+	char sbuf[70];
+	snprintf(sbuf, 70, "ION_IOC_ALLOC %s", name);
+	print_stats_results(sbuf, cached, size_string, alloc_stats, reps);
+	if (map_stats) {
+		snprintf(sbuf, 70, "mmap %s", name);
+		print_stats_results(sbuf, cached, size_string, map_stats, reps);
+	}
+	if (memset_stats) {
+		snprintf(sbuf, 70, "memset %s", name);
+		print_stats_results(sbuf, cached, size_string, memset_stats, reps);
+	}
+	snprintf(sbuf, 70, "ION_IOC_FREE %s", name);
+	print_stats_results(sbuf, cached, size_string, free_stats, reps);
+}
+
+static void heap_profiling(int pre_alloc_size, const int nreps)
 {
 	int i;
-	const int nreps = NUM_REPS_FOR_HEAP_PROFILING;
 	struct sizes_struct {
 		unsigned long size;
 		const char *sMB;
@@ -483,67 +707,94 @@ static void heap_profiling(void)
 	};
 
 	puts("All times are in milliseconds unless otherwise indicated");
-	/*
-	 * Don't change the format of the following line string. We
-	 * need to rely on it for parsing.
-	 */
-	printf("===>>> num reps: %d\n", nreps);
+	printf(ST_PREFIX_PREALLOC_SIZE "pre-alloc size (MB): %d\n",
+		pre_alloc_size);
+	printf(ST_PREFIX_NUM_REPS "num reps: %d\n", nreps);
 
 	for (szp = &sizes[0]; szp->size; ++szp) {
 		unsigned int sz = szp->size;
 		const char *sMB = szp->sMB;
 		bool quiet = szp->quiet;
-		long stats[NUM_REPS_FOR_HEAP_PROFILING];
-		long *statsp;
+		double alloc_stats[nreps];
+		double map_stats[nreps];
+		double memset_stats[nreps];
+		double free_stats[nreps];
 		printf("\n============PROFILING FOR %s MB=============\n",
 			sMB);
-		for (i = 0, statsp = &stats[0]; i < nreps; ++i) {
-			*statsp++ = profile_alloc_for_heap(
-				"ION_CP_MM_HEAP_ID uncached",
-				sMB,
+		for (i = 0; i < nreps; ++i) {
+			profile_alloc_for_heap(
 				ION_HEAP(ION_CP_MM_HEAP_ID),
-				ION_SECURE, sz, quiet);
+				ION_SECURE, sz, quiet,
+				pre_alloc_size,
+				&alloc_stats[i],
+				NULL,
+				NULL,
+				&free_stats[i]);
 		}
-		print_stats_results("ION_CP_MM_HEAP_ID", "uncached", sMB,
-				stats);
+		print_a_bunch_of_stats_results("ION_CP_MM_HEAP_ID",
+				"uncached", sMB,
+				alloc_stats, NULL, NULL,
+				free_stats, nreps);
 
-		for (i = 0, statsp = &stats[0]; i < nreps; ++i) {
-			*statsp++ = profile_alloc_for_heap(
-				"ION_IOMMU_HEAP_ID uncached",
-				sMB,
+		for (i = 0; i < nreps; ++i) {
+			profile_alloc_for_heap(
 				ION_HEAP(ION_IOMMU_HEAP_ID),
-				0, sz, quiet);
+				0, sz, quiet,
+				pre_alloc_size,
+				&alloc_stats[i],
+				&map_stats[i],
+				&memset_stats[i],
+				&free_stats[i]);
 		}
-		print_stats_results("ION_IOMMU_HEAP_ID", "uncached", sMB,
-				stats);
+		print_a_bunch_of_stats_results("ION_IOMMU_HEAP_ID",
+				"uncached", sMB,
+				alloc_stats, map_stats, memset_stats,
+				free_stats, nreps);
 
-		for (i = 0, statsp = &stats[0]; i < nreps; ++i) {
-			*statsp++ = profile_alloc_for_heap(
-				"ION_IOMMU_HEAP_ID cached",
-				sMB,
+		for (i = 0; i < nreps; ++i) {
+			profile_alloc_for_heap(
 				ION_HEAP(ION_IOMMU_HEAP_ID),
-				ION_FLAG_CACHED, sz, quiet);
+				ION_FLAG_CACHED, sz, quiet,
+				pre_alloc_size,
+				&alloc_stats[i],
+				&map_stats[i],
+				&memset_stats[i],
+				&free_stats[i]);
 		}
-		print_stats_results("ION_IOMMU_HEAP_ID", "cached", sMB, stats);
+		print_a_bunch_of_stats_results("ION_IOMMU_HEAP_ID",
+				"cached", sMB,
+				alloc_stats, map_stats, memset_stats,
+				free_stats, nreps);
 
-		for (i = 0, statsp = &stats[0]; i < nreps; ++i) {
-			*statsp++ = profile_alloc_for_heap(
-				"ION_SYSTEM_HEAP_ID cached",
-				sMB,
+		for (i = 0; i < nreps; ++i) {
+			profile_alloc_for_heap(
 				ION_HEAP(ION_SYSTEM_HEAP_ID),
-				ION_FLAG_CACHED, sz, quiet);
+				ION_FLAG_CACHED, sz, quiet,
+				pre_alloc_size,
+				&alloc_stats[i],
+				&map_stats[i],
+				&memset_stats[i],
+				&free_stats[i]);
 		}
-		print_stats_results("ION_SYSTEM_HEAP_ID", "cached", sMB, stats);
+		print_a_bunch_of_stats_results("ION_SYSTEM_HEAP_ID",
+				"cached", sMB,
+				alloc_stats, map_stats, memset_stats,
+				free_stats, nreps);
 
-		for (i = 0, statsp = &stats[0]; i < nreps; ++i) {
-			*statsp++ = profile_alloc_for_heap(
-				"ION_SYSTEM_HEAP_ID uncached",
-				sMB,
+		for (i = 0; i < nreps; ++i) {
+			profile_alloc_for_heap(
 				ION_HEAP(ION_SYSTEM_HEAP_ID),
-				0, sz, quiet);
+				0, sz, quiet,
+				pre_alloc_size,
+				&alloc_stats[i],
+				NULL,
+				NULL,
+				&free_stats[i]);
 		}
-		print_stats_results("ION_SYSTEM_HEAP_ID", "uncached", sMB, stats);
-
+		print_a_bunch_of_stats_results("ION_SYSTEM_HEAP_ID",
+				"uncached", sMB,
+				alloc_stats, NULL, NULL,
+				free_stats, nreps);
 	}
 }
 
@@ -564,9 +815,9 @@ static void oom_test(void)
 	} *np;
 	LIST_INIT(&head);
 
-	ionfd = open("/dev/ion", O_RDONLY);
+	ionfd = open(ION_DEV, O_RDONLY);
 	if (ionfd < 0) {
-		perror("couldn't open /dev/ion");
+		perror("couldn't open " ION_DEV);
 		return;
 	}
 
@@ -636,15 +887,17 @@ static void leak_test(void)
 	"  -a         Do the adversarial test (same as -l)\n"		\
 	"  -b         Do basic sanity tests\n"				\
 	"  -z         Size (in MB) of buffer for basic sanity tests (default=1)\n" \
-	"  -e         Do Ion heap profiling\n"				\
-	"  -k         Do kernel alloc profiling\n"			\
+	"  -e[REPS]   Do Ion heap profiling. Optionally specify number of reps\n" \
+	"             E.g.: -e10 would do 10 reps (default=100)\n"	\
+	"  -k         Do kernel alloc profiling (requires kernel module)\n" \
 	"  -l         Do leak test (leak an ion handle)\n"		\
-	"  -m         Do map extra test\n"				\
+	"  -m         Do map extra test (requires kernel module)\n"	\
 	"  -n         Do the nominal test (same as -b)\n"		\
 	"  -o         Do OOM test (alloc from Ion Iommu heap until OOM)\n" \
 	"  -p MS      Sleep for MS milliseconds between stuff (for debugging)\n" \
 	"  -r         Do the repeatability test\n"			\
-	"  -s         Do the stress test (same as -e)\n"
+	"  -s         Do the stress test (same as -e)\n"		\
+	"  -t MB      Size (in MB) of temp buffer pre-allocated before Ion allocations (default 0 MB)\n"
 
 static void usage(char *progname)
 {
@@ -662,15 +915,22 @@ int main(int argc, char *argv[])
 	bool do_oom_test = false;
 	bool do_leak_test = false;
 	int num_reps = 1;
+	int num_heap_prof_reps = NUM_REPS_FOR_HEAP_PROFILING;
+	int ion_pre_alloc_size = ION_PRE_ALLOC_SIZE_DEFAULT;
 
-	while (-1 != (opt = getopt(argc, argv, "abehklmnop:rsz:"))) {
+	while (-1 != (opt = getopt(argc, argv, "abe::hklmnop:rs::t:z:"))) {
 		switch (opt) {
+		case 't':
+			ion_pre_alloc_size = atoi(optarg);
+			break;
 		case 'n':
 		case 'b':
 			do_basic_sanity_tests = true;
 			break;
 		case 's':
 		case 'e':
+			if (optarg)
+				num_heap_prof_reps = atoi(optarg);
 			do_heap_profiling = true;
 			break;
 		case 'k':
@@ -703,18 +963,6 @@ int main(int argc, char *argv[])
 		}
 	}
 
-	memory_prof_fd = open("/dev/memory_prof", 0);
-	if (memory_prof_fd < 0) {
-		perror("couldn't open /dev/memory_prof");
-		return memory_prof_fd;
-	}
-
-	rc = ioctl(memory_prof_fd, MEMORY_PROF_IOC_CLIENT_CREATE);
-	if (rc) {
-		perror("couldn't do MEMORY_PROF_IOC_CLIENT_CREATE");
-		goto err0;
-	}
-
 	if (do_basic_sanity_tests)
 		for (i = 0; i < num_reps; ++i)
 			basic_sanity_tests(basic_sanity_size_mb);
@@ -723,7 +971,8 @@ int main(int argc, char *argv[])
 			map_extra_test();
 	if (do_heap_profiling)
 		for (i = 0; i < num_reps; ++i)
-			heap_profiling();
+			heap_profiling(ion_pre_alloc_size,
+				num_heap_prof_reps);
 	if (do_kernel_alloc_profiling)
 		for (i = 0; i < num_reps; ++i)
 			profile_kernel_alloc();
@@ -734,11 +983,5 @@ int main(int argc, char *argv[])
 		for (i = 0; i < num_reps; ++i)
 			leak_test();
 
-	rc = ioctl(memory_prof_fd, MEMORY_PROF_IOC_CLIENT_DESTROY);
-	if (rc)
-		perror("couldn't do MEMORY_PROF_IOC_CLIENT_DESTROY");
-
-err0:
-	close(memory_prof_fd);
 	return rc;
 }
