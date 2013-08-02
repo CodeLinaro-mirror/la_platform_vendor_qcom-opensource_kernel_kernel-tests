@@ -29,6 +29,9 @@ endif
 if USEIOMMU
 BUILD_TEST += msm_iommu
 endif
+if USEPAGE_NOM
+BUILD_TEST += page-nom
+endif
 endif
 if USESPS
 BUILD_TEST += sps
