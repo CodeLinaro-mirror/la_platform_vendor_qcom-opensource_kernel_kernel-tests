@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python2
 
 # Copyright (c) 2013, The Linux Foundation. All rights reserved.
 #
@@ -110,7 +110,6 @@ def print_table(table, header=False):
     for cnt,row in enumerate(table):
         if header and cnt == 1:
             print "-" * total_width
-            continue
         print row_format.format(*row)
 
 
