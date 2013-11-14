@@ -1,4 +1,4 @@
-ifeq ($(call is-board-platform,msm8974),true)
+ifeq ($(TARGET_BOARD_PLATFORM),msm8974)
 
 LOCAL_PATH := $(call my-dir)
 
