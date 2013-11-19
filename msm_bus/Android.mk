@@ -1,4 +1,4 @@
-ifeq ($(call is-board-platform,msm8660),true)
+ifeq ($(TARGET_BOARD_PLATFORM),msm8660)
 
 DLKM_DIR   := device/qcom/common/dlkm
 LOCAL_PATH := $(call my-dir)
