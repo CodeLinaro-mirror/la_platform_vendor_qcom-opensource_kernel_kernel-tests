@@ -49,6 +49,7 @@
 #include "memory_prof_util.h"
 
 static unsigned int sleepiness;
+static int verbosity;
 
 static void sleepy()
 {
@@ -141,8 +142,7 @@ static int alloc_and_map_some_ion(int ionfd,
 	return rc;
 }
 
-static int basic_ion_sanity_test(struct ion_allocation_data alloc_data,
-				unsigned long size_mb)
+static int basic_ion_sanity_test(struct ion_allocation_data alloc_data)
 {
 	uint8_t *buf;
 	int ionfd, rc = 0;
@@ -151,6 +151,10 @@ static int basic_ion_sanity_test(struct ion_allocation_data alloc_data,
 	struct ion_fd_data fd_data;
 	struct ion_custom_data custom_data;
 	struct ion_flush_data flush_data;
+	int error_vals[256];
+	unsigned long size = alloc_data.len;
+
+	memset(error_vals, 0, sizeof(error_vals));
 
 	ionfd = open(ION_DEV, O_RDONLY);
 	if (ionfd < 0) {
@@ -171,7 +175,7 @@ static int basic_ion_sanity_test(struct ion_allocation_data alloc_data,
 		goto err1;
 	}
 
-	buf = mmap(NULL, size_mb, PROT_READ | PROT_WRITE, MAP_SHARED,
+	buf = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED,
 		fd_data.fd, 0);
 
 	if (buf == MAP_FAILED) {
@@ -180,10 +184,18 @@ static int basic_ion_sanity_test(struct ion_allocation_data alloc_data,
 		goto err2;
 	}
 
-	memset(buf, 0xA5, size_mb);
+	for (i = 0; i < size; ++i)
+		if (buf[i]) {
+			printf("Buffer wasn't zero'd at offset %ld! got: %x\n",
+				i, buf[i]);
+			rc = 1;
+			goto err3;
+		}
+
+	memset(buf, 0xA5, size);
 	flush_data.handle = alloc_data.handle;
 	flush_data.vaddr = buf;
-	flush_data.length = size_mb;
+	flush_data.length = size;
 	custom_data.cmd = ION_IOC_CLEAN_INV_CACHES;
 	custom_data.arg = (unsigned long) &flush_data;
 	if (ioctl(ionfd, ION_IOC_CUSTOM, &custom_data)) {
@@ -194,15 +206,18 @@ static int basic_ion_sanity_test(struct ion_allocation_data alloc_data,
 		puts("flushed caches");
 	}
 
-	for (i = 0; i < size_mb; ++i) {
+	for (i = 0; i < size; ++i) {
 		if (buf[i] != 0xA5) {
+			error_vals[buf[i]]++;
 			if (!integrity_good) {
 				squelched++;
-				continue;
+				if (verbosity < 2)
+					continue;
 			}
-			printf("  Data integrity error at "
-				"offset 0x%lx from 0x%p!!!!\n", i, buf);
+			printf("  Data integrity error at offset 0x%lx from 0x%p (%x != 0xa5))!!!!\n",
+				i, buf, buf[i]);
 			integrity_good = false;
+			rc = 1;
 		}
 	}
 	if (squelched)
@@ -211,9 +226,14 @@ static int basic_ion_sanity_test(struct ion_allocation_data alloc_data,
 
 	if (integrity_good)
 		printf("  Buffer integrity check succeeded\n");
+	else if (verbosity)
+		for (i = 0; i < 255; ++i)
+			if (error_vals[i])
+				printf("Saw %d instead of 0xA5 %d times\n",
+					(int) i, error_vals[i]);
 
 err3:
-	if (munmap(buf, size_mb)) {
+	if (munmap(buf, size)) {
 		rc = 1;
 		perror("couldn't do munmap");
 	}
@@ -228,71 +248,49 @@ out:
 	return rc;
 }
 
-static void basic_sanity_tests(unsigned long size_mb)
+static int basic_sanity_tests(unsigned long size)
 {
 	int lrc, rc = 0;
 
-	struct ion_allocation_data iommu_alloc_data = {
-		.align	   = SZ_1M,
-		.len	   = SZ_1M,
-		.heap_mask = ION_HEAP(ION_IOMMU_HEAP_ID),
-		.flags	   = 0,
-	};
-
 	struct ion_allocation_data system_alloc_data = {
-		.align	   = SZ_1M,
-		.len	   = SZ_1M,
+		.align	   = SZ_4K,
+		.len	   = size,
 		.heap_mask = ION_HEAP(ION_SYSTEM_HEAP_ID),
 		.flags	   = 0,
 	};
 
 	struct ion_allocation_data system_contig_alloc_data = {
-		.align	   = SZ_1M,
-		.len	   = SZ_1M,
+		.align	   = SZ_4K,
+		.len	   = size,
 		.heap_mask = ION_HEAP(ION_SYSTEM_CONTIG_HEAP_ID),
 		.flags	   = 0,
 	};
 
-	puts("testing IOMMU without caching...");
-	lrc = basic_ion_sanity_test(iommu_alloc_data, size_mb);
+	puts("testing system without caching...");
+	lrc = basic_ion_sanity_test(system_alloc_data);
 	puts(lrc ? "FAILED!" : "PASSED");
-	hr();
-	sleepy();
-	rc |= lrc;
-
-	puts("testing IOMMU with caching...");
-	iommu_alloc_data.flags |= ION_FLAG_CACHED;
-	lrc = basic_ion_sanity_test(iommu_alloc_data, size_mb);
-	puts(lrc ? "FAILED!" : "PASSED");
-	hr();
-	sleepy();
-	rc |= lrc;
-
-	puts("testing system without caching (should fail)...");
-	lrc = !basic_ion_sanity_test(system_alloc_data, size_mb);
-	puts(lrc ? "FAILED! (failed to fail)" : "PASSED (successfully failed)");
 	hr();
 	sleepy();
 	rc |= lrc;
 
 	puts("testing system with caching...");
 	system_alloc_data.flags |= ION_FLAG_CACHED;
-	lrc = basic_ion_sanity_test(system_alloc_data, size_mb);
+	lrc = basic_ion_sanity_test(system_alloc_data);
 	puts(lrc ? "FAILED!" : "PASSED");
 	hr();
 	sleepy();
 	rc |= lrc;
 
-	puts("testing system contig without caching (should fail)...");
-	lrc = !basic_ion_sanity_test(system_contig_alloc_data, size_mb);
-	puts(lrc ? "FAILED! (failed to fail)" : "PASSED (successfully failed)");
+	puts("testing system contig without caching...");
+	lrc = basic_ion_sanity_test(system_contig_alloc_data);
+	puts(lrc ? "FAILED!" : "PASSED");
 	hr();
 	sleepy();
 	rc |= lrc;
 
 	puts("testing system contig with caching...");
 	system_contig_alloc_data.flags |= ION_FLAG_CACHED;
-	lrc = basic_ion_sanity_test(system_contig_alloc_data, size_mb);
+	lrc = basic_ion_sanity_test(system_contig_alloc_data);
 	puts(lrc ? "FAILED!" : "PASSED");
 	hr();
 	sleepy();
@@ -303,6 +301,7 @@ static void basic_sanity_tests(unsigned long size_mb)
 	else
 		puts("All basic sanity tests passed");
 
+	return rc;
 }
 
 static int do_map_extra_test(void)
@@ -314,7 +313,7 @@ static int do_map_extra_test(void)
 	struct ion_allocation_data alloc_data = {
 		.align	   = SZ_1M,
 		.len	   = buffer_length,
-		.heap_mask = ION_HEAP(ION_IOMMU_HEAP_ID),
+		.heap_mask = ION_HEAP(ION_SYSTEM_HEAP_ID),
 		.flags	   = 0,
 	};
 	struct ion_fd_data fd_data;
@@ -576,28 +575,31 @@ out:
 	return rc;
 }
 
-static void map_extra_test(void)
+static int map_extra_test(void)
 {
 	int rc = 0;
 	puts("testing msm_iommu_map_extra...");
 	rc = do_map_extra_test();
 	if (rc) puts("FAILED!");
 	hr();
+	return rc;
 }
 
-static void profile_kernel_alloc(void)
+static int profile_kernel_alloc(void)
 {
 	int rc, memory_prof_fd;
 
 	memory_prof_fd = open(MEMORY_PROF_DEV, 0);
 	if (memory_prof_fd < 0) {
 		perror("couldn't open " MEMORY_PROF_DEV);
-		return;
+		return 1;
 	}
 	rc = ioctl(memory_prof_fd, MEMORY_PROF_IOC_TEST_KERNEL_ALLOCS);
 	if (rc)
 		perror("couldn't do MEMORY_PROF_IOC_TEST_KERNEL_ALLOCS");
 	close(memory_prof_fd);
+
+	return rc;
 }
 
 static void print_stats_results(const char *name, const char *flags_label,
@@ -652,14 +654,62 @@ static void print_a_bunch_of_stats_results(const char *name,
 	print_stats_results(sbuf, flags_label, size_string, free_stats, reps);
 }
 
-static void heap_profiling(int pre_alloc_size, const int nreps,
+static LIST_HEAD(simple_alloc_list, simple_alloc_node) simple_alloc_head;
+
+struct simple_alloc_node {
+	char *alloc_id;
+	struct ion_handle *handle;
+	LIST_ENTRY(simple_alloc_node) nodes;
+};
+
+static void do_simple_alloc(int ionfd, struct alloc_profile_entry *pp)
+{
+	struct simple_alloc_node *np;
+	struct ion_allocation_data alloc_data = {
+		.align	   = SZ_4K,
+		.len	   = pp->u.simple_alloc_op.size,
+		.heap_mask = pp->u.simple_alloc_op.heap_id,
+		.flags	   = pp->u.simple_alloc_op.flags,
+	};
+
+	MALLOC(struct simple_alloc_node *,
+		np, sizeof(struct simple_alloc_node));
+
+	if (alloc_me_up_some_ion(ionfd, &alloc_data))
+		err(1, "Couldn't do Ion alloc");
+
+	np->handle = alloc_data.handle;
+	np->alloc_id = pp->u.simple_alloc_op.alloc_id;
+	LIST_INSERT_HEAD(&simple_alloc_head, np, nodes);
+}
+
+static void do_simple_free(int ionfd, struct alloc_profile_entry *pp)
+{
+	struct simple_alloc_node *np;
+
+	for (np = simple_alloc_head.lh_first;
+	     np != NULL;
+	     np = np->nodes.le_next) {
+		struct ion_handle_data data;
+		if (strcmp(np->alloc_id, pp->u.simple_free_op.alloc_id))
+			continue;
+		data.handle = np->handle;
+		if (ioctl(ionfd, ION_IOC_FREE, &data))
+			err(1, "Couldn't do ION_IOC_FREE");
+		LIST_REMOVE(np, nodes);
+		free(np);
+	}
+}
+
+static int heap_profiling(int pre_alloc_size, const int nreps,
 			const char *alloc_profile_path)
 {
 	int max_reps = 0;
-	double *alloc_stats;
-	double *map_stats;
-	double *memset_stats;
-	double *free_stats;
+	int simple_ion_fd = -1;
+	double *alloc_stats = NULL;
+	double *map_stats = NULL;
+	double *memset_stats = NULL;
+	double *free_stats = NULL;
 	bool using_default = false;
 	struct alloc_profile_entry *pp;
 	struct alloc_profile_entry *alloc_profile;
@@ -684,14 +734,13 @@ static void heap_profiling(int pre_alloc_size, const int nreps,
 	for (pp = alloc_profile; pp->op != OP_NONE; ++pp)
 		if (pp->op == OP_ALLOC)
 			max_reps = MAX(max_reps, pp->u.alloc_op.reps);
-	if (max_reps == 0)
-		errx(1, "No data lines found in profile: %s",
-			alloc_profile_path);
 
-	MALLOC(double *, alloc_stats, sizeof(double) * max_reps);
-	MALLOC(double *, map_stats, sizeof(double) * max_reps);
-	MALLOC(double *, memset_stats, sizeof(double) * max_reps);
-	MALLOC(double *, free_stats, sizeof(double) * max_reps);
+	if (max_reps) {
+		MALLOC(double *, alloc_stats, sizeof(double) * max_reps);
+		MALLOC(double *, map_stats, sizeof(double) * max_reps);
+		MALLOC(double *, memset_stats, sizeof(double) * max_reps);
+		MALLOC(double *, free_stats, sizeof(double) * max_reps);
+	}
 
 	for (pp = alloc_profile; pp->op != OP_NONE; ++pp) {
 		int i;
@@ -741,6 +790,26 @@ static void heap_profiling(int pre_alloc_size, const int nreps,
 			usleep(pp->u.sleep_op.time_us);
 			break;
 		}
+		case OP_PRINT:
+		{
+			puts(pp->u.print_op.text);
+			break;
+		}
+		case OP_SIMPLE_ALLOC:
+		{
+			if (simple_ion_fd == -1) {
+				simple_ion_fd = open(ION_DEV, O_RDONLY);
+				if (simple_ion_fd < 0)
+					err(1, "couldn't open " ION_DEV);
+			}
+			do_simple_alloc(simple_ion_fd, pp);
+			break;
+		}
+		case OP_SIMPLE_FREE:
+		{
+			do_simple_free(simple_ion_fd, pp);
+			break;
+		}
 		default:
 			errx(1, "Unknown op: %d", pp->op);
 		}
@@ -750,14 +819,18 @@ static void heap_profiling(int pre_alloc_size, const int nreps,
 	free(map_stats);
 	free(memset_stats);
 	free(free_stats);
+
+	if (simple_ion_fd >= 0)
+		close(simple_ion_fd);
+	return 0;
 }
 
-static void oom_test(void)
+static int oom_test(void)
 {
 	int rc, ionfd, cnt = 0;
 	struct ion_allocation_data alloc_data = {
 		.len	   = SZ_8M,
-		.heap_mask = ION_HEAP(ION_IOMMU_HEAP_ID),
+		.heap_mask = ION_HEAP(ION_SYSTEM_HEAP_ID),
 		.flags	   = 0,
 	};
 
@@ -772,7 +845,7 @@ static void oom_test(void)
 	ionfd = open(ION_DEV, O_RDONLY);
 	if (ionfd < 0) {
 		perror("couldn't open " ION_DEV);
-		return;
+		return 1;
 	}
 
 
@@ -782,7 +855,8 @@ static void oom_test(void)
 			/* game over! */
 			break;
 		} else {
-			np = malloc(sizeof(struct ion_handle_node));
+			MALLOC(struct ion_handle_node *,
+				np, sizeof(struct ion_handle_node));
 			np->handle = alloc_data.handle;
 			LIST_INSERT_HEAD(&head, np, nodes);
 		}
@@ -797,9 +871,11 @@ static void oom_test(void)
 		LIST_REMOVE(head.lh_first, nodes);
 		free(np);
 	}
+
+	return 0;
 }
 
-static void leak_test(void)
+static int leak_test(void)
 {
 	int ionfd;
 	struct ion_fd_data fd_data;
@@ -815,7 +891,7 @@ static void leak_test(void)
 	ionfd = open(ION_DEV, O_RDONLY);
 	if (ionfd < 0) {
 		perror("couldn't open " ION_DEV);
-		return;
+		return 1;
 	}
 
 	alloc_me_up_some_ion(ionfd, &alloc_data);
@@ -836,6 +912,8 @@ static void leak_test(void)
 	puts("We will now sleep for 5 seconds for you to check");
 	puts("<debugfs>/ion/check_leaked_fds");
 	sleep(5);
+
+	return 0;
 }
 
 /**
@@ -935,7 +1013,7 @@ out:
  * amount of time it takes to flush the destination buffer on a
  * cached->cached copy.
  */
-static void ion_memcpy_test(void)
+static int ion_memcpy_test(void)
 {
 	struct ion_allocation_data src_alloc_data, dst_alloc_data;
 	struct timeval tv;
@@ -984,13 +1062,16 @@ static void ion_memcpy_test(void)
 		printf("Cached -> Cached: %.3fms (cache flush took %.3fms)\n",
 			time_elapsed_memcpy_ms, time_elapsed_flush_ms);
 	}
+
+	return 0;
 }
 
 /**
  * Memory throughput test. Print some stats.
  */
-static void mmap_memcpy_test(void)
+static int mmap_memcpy_test(void)
 {
+	int rc = 0;
 	char *chunk, *src, *dst;
 	struct timeval tv;
 	double *data_rates;
@@ -1007,6 +1088,7 @@ static void mmap_memcpy_test(void)
 		-1, 0);
 	if (chunk == MAP_FAILED) {
 		perror("Couldn't allocate 1MB buffer with mmap\n");
+		rc = 1;
 		goto free_data_rates;
 	}
 
@@ -1019,6 +1101,7 @@ static void mmap_memcpy_test(void)
 	 */
 	if (mprotect(chunk, SZ_4K, PROT_NONE)) {
 		perror("Couldn't mprotect the first page of the 1MB buffer\n");
+		rc = 1;
 		goto munmap_chunk;
 	}
 
@@ -1057,6 +1140,8 @@ munmap_chunk:
 	munmap(chunk, chunk_len);
 free_data_rates:
 	free(data_rates);
+
+	return rc;
 }
 
 static int file_exists(const char const *fname)
@@ -1073,7 +1158,8 @@ static int file_exists(const char const *fname)
 	"  -h         Print this message and exit\n"			\
 	"  -a         Do the adversarial test (same as -l)\n"		\
 	"  -b         Do basic sanity tests\n"				\
-	"  -z MB      Size (in MB) of buffer for basic sanity tests (default=1)\n" \
+	"  -z         Size (in bytes) of buffer for basic sanity tests\n" \
+	"             (default=1048576 (1MB))\n"			\
 	"  -e[REPS]   Do Ion heap profiling. Optionally specify number of reps\n" \
 	"             E.g.: -e10 would do 10 reps (default=100). The number\n" \
 	"             of reps is only used when the default allocation profile\n" \
@@ -1084,11 +1170,12 @@ static int file_exists(const char const *fname)
 	"  -l         Do leak test (leak an ion handle)\n"		\
 	"  -m         Do map extra test (requires kernel module)\n"	\
 	"  -n         Do the nominal test (same as -b)\n"		\
-	"  -o         Do OOM test (alloc from Ion Iommu heap until OOM)\n" \
+	"  -o         Do OOM test (alloc from Ion system heap until OOM)\n" \
 	"  -p MS      Sleep for MS milliseconds between stuff (for debugging)\n" \
 	"  -r         Do the repeatability test\n"			\
 	"  -s         Do the stress test (same as -e)\n"		\
 	"  -t MB      Size (in MB) of temp buffer pre-allocated before Ion allocations (default 0 MB)\n" \
+	"  -v         Increase verbosity. Pass multiple times to increase verbosity\n" \
 	"  --ion-memcpy-test\n" \
 	"             Does some memcpy's between various types of Ion buffers\n" \
 	"  --mmap-memcpy-test\n" \
@@ -1109,7 +1196,7 @@ static struct option memory_prof_options[] = {
 int main(int argc, char *argv[])
 {
 	int rc = 0, i, opt;
-	unsigned long basic_sanity_size_mb = SZ_1M;
+	unsigned long basic_sanity_size = SZ_1M;
 	bool do_basic_sanity_tests = false;
 	bool do_heap_profiling = false;
 	bool do_kernel_alloc_profiling = false;
@@ -1124,10 +1211,12 @@ int main(int argc, char *argv[])
 	int ion_pre_alloc_size = ION_PRE_ALLOC_SIZE_DEFAULT;
 	int option_index = 0;
 
+	LIST_INIT(&simple_alloc_head);
+
 	while (-1 != (opt = getopt_long(
 				argc,
 				argv,
-				"abe::hi:klmnop:rs::t:z:",
+				"abe::hi:klmnop:rs::t:vz:",
 				memory_prof_options,
 				&option_index))) {
 		switch (opt) {
@@ -1163,7 +1252,7 @@ int main(int argc, char *argv[])
 		case 'i':
 			alloc_profile = optarg;
 			if (!file_exists(alloc_profile))
-				err(1, "Can't read alloc profile file: %s\n",
+				err(1, "Can't read alloc profile file: %s",
 					alloc_profile);
 			break;
 		case 'k':
@@ -1186,8 +1275,11 @@ int main(int argc, char *argv[])
 			/* ms to us */
 			sleepiness = atoi(optarg) * 1000;
 			break;
+		case 'v':
+			verbosity++;
+			break;
 		case 'z':
-			basic_sanity_size_mb = atoi(optarg) * SZ_1M;
+			basic_sanity_size = atoi(optarg);
 			break;
 		case 'h':
 		default:
@@ -1202,29 +1294,29 @@ int main(int argc, char *argv[])
 
 	if (do_basic_sanity_tests)
 		for (i = 0; i < num_reps; ++i)
-			basic_sanity_tests(basic_sanity_size_mb);
+			rc |= basic_sanity_tests(basic_sanity_size);
 	if (do_map_extra_test)
 		for (i = 0; i < num_reps; ++i)
-			map_extra_test();
+			rc |= map_extra_test();
 	if (do_heap_profiling)
 		for (i = 0; i < num_reps; ++i)
-			heap_profiling(ion_pre_alloc_size,
-				num_heap_prof_reps, alloc_profile);
+			rc |= heap_profiling(ion_pre_alloc_size,
+					num_heap_prof_reps, alloc_profile);
 	if (do_kernel_alloc_profiling)
 		for (i = 0; i < num_reps; ++i)
-			profile_kernel_alloc();
+			rc |= profile_kernel_alloc();
 	if (do_oom_test)
 		for (i = 0; i < num_reps; ++i)
-			oom_test();
+			rc |= oom_test();
 	if (do_leak_test)
 		for (i = 0; i < num_reps; ++i)
-			leak_test();
+			rc |= leak_test();
 
 	if (do_ion_memcpy_test)
-		ion_memcpy_test();
+		rc |= ion_memcpy_test();
 
 	if (do_mmap_memcpy_test)
-		mmap_memcpy_test();
+		rc |= mmap_memcpy_test();
 
 	return rc;
 }
