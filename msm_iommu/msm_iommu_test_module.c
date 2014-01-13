@@ -100,7 +100,7 @@ static int parse_iommu_instance(struct msm_iommu_test *iommu_test,
 		goto out;
 
 	iommu_inst->secure = 0;
-	if (!of_property_read_u32(iommu_node, "qti,iommu-secure-id", &dummy))
+	if (!of_property_read_u32(iommu_node, "qcom,iommu-secure-id", &dummy))
 		iommu_inst->secure = 1;
 
 	for_each_child_of_node(iommu_node, iommu_child) {
@@ -126,7 +126,7 @@ static int parse_iommu_instance(struct msm_iommu_test *iommu_test,
 
 			iommu_inst->cb_list[cb_idx].secure_context =
 					of_property_read_bool(iommu_child,
-					"qti,secure-context");
+					"qcom,secure-context");
 
 			++cb_idx;
 		}
@@ -170,30 +170,31 @@ static int iommu_find_iommus_available(struct msm_iommu_test *iommu_test)
 {
 	struct device_node *iommu_node  = NULL;
 	int ret = 0;
-	const char *match_str = "qcom,msm-smmu-v1";
+	const char *match_str = "qcom,msm-smmu-v2";
 
 	iommu_node = of_find_compatible_node(iommu_node, NULL,  match_str);
+
 	while (iommu_node) {
 		if (of_device_is_available(iommu_node)) {
 			++iommu_test->no_iommu;
-			iommu_test->iommu_rev = 1;
+			iommu_test->iommu_rev = 2;
 		}
 		iommu_node = of_find_compatible_node(iommu_node, NULL,
 						match_str);
 	}
 
 	if (iommu_test->no_iommu == 0) {
-		match_str = "qti,msm-smmu-v1";
+		match_str = "qcom,msm-smmu-v1";
 
 		iommu_node = of_find_compatible_node(iommu_node, NULL,
-						match_str);
+						     match_str);
 		while (iommu_node) {
 			if (of_device_is_available(iommu_node)) {
 				++iommu_test->no_iommu;
-				iommu_test->iommu_rev = 0;
+				iommu_test->iommu_rev = 1;
 			}
 			iommu_node = of_find_compatible_node(iommu_node, NULL,
-						match_str);
+							     match_str);
 		}
 	}
 
@@ -226,7 +227,7 @@ static int iommu_find_iommus_available(struct msm_iommu_test *iommu_test)
 			goto free_mem;
 
 	} else {
-		pr_debug("No IOMMUs found in target\n");
+		pr_info("No IOMMUs found in target\n");
 	}
 	goto out;
 
@@ -398,7 +399,7 @@ static int test_map_phys(struct iommu_domain *domain,
 	return ret;
 }
 
-static int do_VA2PA_HTW(phys_addr_t pa, unsigned int sz, int domain_id,
+static int do_VA2PA(phys_addr_t pa, unsigned int sz, int domain_id,
 			struct iommu_domain *domain, const char *ctx_name)
 {
 	int ret;
@@ -433,7 +434,7 @@ const unsigned int MAP_SIZES[] = {SZ_4K, SZ_64K, SZ_2M, SZ_32M, SZ_1G};
 const unsigned int PAGE_LEVEL_SIZES[] = {SZ_2M, SZ_4K};
 
 
-int do_lpae_VA2PA_HTW(int domain_id, struct iommu_domain *domain,
+int do_lpae_VA2PA(int domain_id, struct iommu_domain *domain,
 		      const char *ctx_name)
 {
 	phys_addr_t pa = 0x100000000ULL;
@@ -441,7 +442,7 @@ int do_lpae_VA2PA_HTW(int domain_id, struct iommu_domain *domain,
 	unsigned int i;
 
 	for(i = 0; i < ARRAY_SIZE(MAP_SIZES); ++i) {
-		ret = do_VA2PA_HTW(pa, MAP_SIZES[i], domain_id, domain,
+		ret = do_VA2PA(pa, MAP_SIZES[i], domain_id, domain,
 				   ctx_name);
 		if (ret)
 			goto out;
@@ -453,7 +454,7 @@ out:
 const unsigned int MAP_SIZES[] = {SZ_4K, SZ_64K, SZ_1M, SZ_16M};
 const unsigned int PAGE_LEVEL_SIZES[] = {SZ_1M, SZ_4K};
 
-int do_lpae_VA2PA_HTW(int domain_id, struct iommu_domain *domain,
+int do_lpae_VA2PA(int domain_id, struct iommu_domain *domain,
 		      const char *ctx_name)
 {
 	return 0;
@@ -584,7 +585,7 @@ out:
 	return ret;
 }
 
-static int do_advanced_VA2PA_HTW(int domain_id, struct iommu_domain *domain,
+static int do_advanced_VA2PA(int domain_id, struct iommu_domain *domain,
 			    const char *ctx_name)
 {
 	unsigned int i,j,k;
@@ -609,7 +610,7 @@ out:
 	return ret;
 }
 
-static int do_two_VA2PA_HTW(int domain_id, struct iommu_domain *domain,
+static int do_two_VA2PA(int domain_id, struct iommu_domain *domain,
 		const char *ctx_name)
 {
 	int ret;
@@ -653,27 +654,27 @@ out:
 	return ret;
 }
 
-static int do_basic_VA2PA_HTW(int domain_id, struct iommu_domain *domain,
+static int do_basic_VA2PA(int domain_id, struct iommu_domain *domain,
 		const char *ctx_name)
 {
 	int ret;
 	int i;
 
-	ret = do_two_VA2PA_HTW(domain_id, domain, ctx_name);
+	ret = do_two_VA2PA(domain_id, domain, ctx_name);
 	if (ret)
 		goto out;
 
-	ret = do_lpae_VA2PA_HTW(domain_id, domain, ctx_name);
+	ret = do_lpae_VA2PA(domain_id, domain, ctx_name);
 	if (ret) {
-		pr_err("%s: VA2PA LPAE HTW FAILED\n", __func__);
+		pr_err("%s: VA2PA LPAE FAILED\n", __func__);
 		goto out;
 	}
 
 	for(i = 0; i < ARRAY_SIZE(MAP_SIZES); ++i) {
-		ret = do_VA2PA_HTW(MAP_SIZES[i], MAP_SIZES[i], domain_id,
+		ret = do_VA2PA(MAP_SIZES[i], MAP_SIZES[i], domain_id,
 				   domain, ctx_name);
 		if (ret) {
-			pr_err("%s: VA2PA HTW for various page sizes FAILED\n",
+			pr_err("%s: VA2PA for various page sizes FAILED\n",
 				__func__);
 			goto out;
 		}
@@ -682,7 +683,7 @@ out:
 	return ret;
 }
 
-static int test_VA2PA_HTW(const struct msm_iommu_test *iommu_test,
+static int test_VA2PA(const struct msm_iommu_test *iommu_test,
 			  struct test_iommu *tst_iommu)
 {
 	int ret = 0;
@@ -713,7 +714,7 @@ static int test_VA2PA_HTW(const struct msm_iommu_test *iommu_test,
 	}
 
 	pr_debug("Do basic test\n");
-	ret = do_basic_VA2PA_HTW(domain_id, domain, ctx_name);
+	ret = do_basic_VA2PA(domain_id, domain, ctx_name);
 	if (ret) {
 		/* Remap -EBUSY. This is used when context bank is busy */
 		if (ret == -EBUSY)
@@ -723,7 +724,7 @@ static int test_VA2PA_HTW(const struct msm_iommu_test *iommu_test,
 
 	if (!(tst_iommu->flags & TEST_FLAG_BASIC)) {
 		pr_debug("Do advanced test\n");
-		ret = do_advanced_VA2PA_HTW(domain_id, domain, ctx_name);
+		ret = do_advanced_VA2PA(domain_id, domain, ctx_name);
 		if (ret == -EBUSY)
 			ret = -EINVAL;
 	}
@@ -736,7 +737,6 @@ unreg_dom:
 }
 
 #define CTX_SHIFT 12
-#define CTX_OFFSET 0x8000
 
 #define GET_GLOBAL_REG(reg, base) (readl_relaxed((base) + (reg)))
 
@@ -745,7 +745,7 @@ unreg_dom:
 
 #define SET_V1_CTX_REG(reg, base, ctx, val) \
 	writel_relaxed((val), \
-		((base) + CTX_OFFSET + (reg) + ((ctx) << CTX_SHIFT)))
+		((base) + (reg) + ((ctx) << CTX_SHIFT)))
 
 #define FSRRESTORE_V0	(0x024)
 #define FSRRESTORE_V1	(0x05C)
@@ -771,9 +771,9 @@ static int fault_handler(struct iommu_domain *domain,
 	if (int_data->iommu_test->iommu_rev == 0) {
 		SET_V0_CTX_REG(FSR_V0, drvdata->base, ctx_drvdata->num,
 			       0x4000000a);
-	} else if (int_data->iommu_test->iommu_rev == 1) {
-		SET_V1_CTX_REG(FSR_V1, drvdata->base, ctx_drvdata->num,
-			       0x4000000a);
+	} else if (int_data->iommu_test->iommu_rev >= 1) {
+		SET_V1_CTX_REG(FSR_V1, drvdata->cb_base, ctx_drvdata->num,
+				0x4000000a);
 	} else {
 		pr_err("%s: Unknown IOMMU rev: %d\n", __func__,
 			int_data->iommu_test->iommu_rev);
@@ -794,9 +794,10 @@ static int trigger_interrupt(struct device *dev, int iommu_rev)
 	if (iommu_rev == 0) {
 		SET_V0_CTX_REG(FSRRESTORE_V0, drvdata->base, ctx_drvdata->num,
 			       0x4000000a);
-	} else if (iommu_rev == 1) {
-		SET_V1_CTX_REG(FSRRESTORE_V1, drvdata->base, ctx_drvdata->num,
-			       0x4000000a);
+	} else if (iommu_rev >= 1) {
+		SET_V1_CTX_REG(FSRRESTORE_V1, drvdata->cb_base,
+				ctx_drvdata->num,
+				0x4000000a);
 	} else {
 		pr_err("%s: Unknown IOMMU rev: %d\n", __func__, iommu_rev);
 		ret = -ENODEV;
@@ -952,14 +953,14 @@ static long iommu_test_ioctl(struct file *file, unsigned cmd, unsigned long arg)
 			ret = 0;
 		break;
 	}
-	case IOC_IOMMU_TEST_IOMMU_VA2PA_HTW:
+	case IOC_IOMMU_TEST_IOMMU_VA2PA:
 	{
 		if (copy_from_user(&tst_iommu, (void __user *)arg, sizeof
 				   (tst_iommu)))
 			ret = -EFAULT;
 
 		if (!ret) {
-			ret = test_VA2PA_HTW(iommu_test, &tst_iommu);
+			ret = test_VA2PA(iommu_test, &tst_iommu);
 			if (copy_to_user((void __user *)arg, &tst_iommu,
 					 sizeof(tst_iommu)))
 				ret = -EFAULT;
