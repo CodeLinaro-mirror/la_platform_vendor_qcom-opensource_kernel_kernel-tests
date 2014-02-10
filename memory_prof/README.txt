@@ -71,9 +71,23 @@ Appendix A: Allocation Profiles for memory_prof
         [rest...]
 
     The `op' field specifies what kind of operation this line
-    holds. Should be `alloc', `sleep', `print', `simple_alloc', or
-    `simple_free'. The remaining fields ([rest...])  are defined
-    differently for different values of `op'.
+    holds. The following operations are currently supported:
+
+        - alloc
+        - sleep
+        - print
+        - simple_alloc
+        - simple_basic_sanity
+        - simple_profile
+        - simple_free
+        - alloc_pages
+        - create_unused_client
+        - free_all_unused_clients
+
+    Each operation is described in detail below.
+
+    The remaining fields ([rest...])  are defined differently for
+    different values of `op'.
 
     In all cases, all defined fields are *required* and cannot be left
     empty (e.g. `something,,other'). For example, if you don't have
@@ -173,6 +187,42 @@ Appendix A: Allocation Profiles for memory_prof
 
       See `simple_free' for an example of how this can be used.
 
+    o `op' == simple_basic_sanity
+
+      When `op' == simple_basic_sanity, we iterate through all buffers
+      previously allocated with `simple_alloc' until we find one with
+      a matching alloc_id. We do basic sanity testing of the first one
+      we find with the same algorithm as `./memory_prof -b'.
+
+      The following remaining fields are defined:
+
+          alloc_id
+
+      Important: this operation will always fail on anything except a
+      freshly allocated buffer. For example, the following sequence is
+      BAD:
+
+          simple_alloc,pizza,ION_SYSTEM_HEAP_ID,ION_FLAG_CACHED,0x100000,1MB
+          simple_profile,pizza
+          simple_basic_sanity,pizza
+
+      But the following sequence is GOOD:
+
+          simple_alloc,pizza,ION_SYSTEM_HEAP_ID,ION_FLAG_CACHED,0x100000,1MB
+          simple_basic_sanity,pizza
+          simple_profile,pizza
+
+    o `op' == simple_profile
+
+      When `op' == simple_profile, we iterate through all buffers
+      previously allocated with `simple_alloc' until we find one with
+      a matching alloc_id. We profile the first one we find with the
+      same algorithm as `op' == alloc.
+
+      The following remaining fields are defined:
+
+          alloc_id
+
     o `op' == simple_free
 
       When `op' == simple_free, an ION_IOC_FREE will be performed on
@@ -187,10 +237,69 @@ Appendix A: Allocation Profiles for memory_prof
         `simple_alloc'
 
       Here's an example of an allocation profile using
-      simple_alloc/simple_free:
+      simple_alloc/simple_profile/simple_free:
 
           simple_alloc,1,ION_SYSTEM_HEAP_ID,ION_FLAG_CACHED,0x100000,1MB
           simple_alloc,pizza,ION_SYSTEM_HEAP_ID,ION_FLAG_CACHED,0x100000,1MB
+          simple_profile,pizza
           # there are now two Ion buffers allocated. Now free them both:
           simple_free,1
           simple_free,pizza
+
+    o `op' == alloc_pages
+
+      alloc_pages is used to directly profile the kernel's buddy
+      allocator.
+
+      The following remaining fields are defined:
+
+          order
+          gfp_flags
+
+      - order :: the order of the page to allocate with the kernel's
+        `alloc_pages' routine.
+
+      - gfp_flags :: the gfp flags to use. Note that these are not
+        real gfp flags as known by the kernel. Since the kernel's
+        actual gfp flags are not exported to userspace and it would be
+        too much effort to try to mirror all of them, we define some
+        new flags for the most commonly used gfp flags. Currently
+        supported flags:
+
+          MP_GFP_KERNEL
+          MP_GFP_HIGHMEM
+          MP_GFP_ZERO
+          MP_GFP_HIGHUSER
+          MP_GFP_NOWARN
+          MP_GFP_NORETRY
+          MP_GFP_NO_KSWAPD
+          MP_GFP_WAIT
+          MP_GFPNOT_WAIT
+
+        You can't compose gfp flags the same way you can in the kernel
+        like: GFP_KERNEL & ~GFP_WAIT since these are simple,
+        independent bitfields. To accomplish not'ing something out, a
+        dedicated flag must be used, like MP_GFPNOT_WAIT. Note,
+        however, that these *can* be |'d together just like the flags
+        in `alloc' and `simple_alloc', e.g.: MP_GFP_KERNEL|MP_GFP_ZERO.
+
+        Here's an example allocation profile using alloc_pages:
+
+          alloc_pages,1,MP_GFP_KERNEL
+          alloc_pages,1,MP_GFP_KERNEL|MP_GFP_ZERO
+          alloc_pages,9,MP_GFP_KERNEL
+          alloc_pages,9,MP_GFP_KERNEL|MP_GFP_ZERO
+
+    o `op' == create_unused_client
+
+      When `op' == create_unused_client, we will create a new Ion
+      client by opening /dev/ion. No allocations or any other work
+      whatsoever is performed. No other fields are used for this
+      op. This is useful for profiling the client creation and
+      destruction code.
+
+    o `op' == free_all_unused_clients
+
+      When `op' == free_all_unused_clients, all clients previously
+      created with create_unused_client are free'd by close()'ing all
+      file descriptors returned by the previous calls to open().

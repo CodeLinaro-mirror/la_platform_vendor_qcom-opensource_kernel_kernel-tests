@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2013, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2013-2014, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -47,6 +47,7 @@
 #include "memory_prof.h"
 #include "memory_prof_module.h"
 #include "memory_prof_util.h"
+#include "alloc_profiles.h"
 
 static unsigned int sleepiness;
 static int verbosity;
@@ -72,8 +73,8 @@ static void hr()
  * @alloc_data [in/out] alloc data. On success, user must free.
  * returns 0 on success, 1 otherwise
  */
-static int alloc_me_up_some_ion(int ionfd,
-				struct ion_allocation_data *alloc_data)
+int alloc_me_up_some_ion(int ionfd,
+			struct ion_allocation_data *alloc_data)
 {
 	int rc = 0;
 
@@ -98,7 +99,7 @@ static int alloc_me_up_some_ion(int ionfd,
  *
  * Returns 0 on success, 1 otherwise
  */
-static int mmap_my_ion_buffer(int ionfd, struct ion_handle *handle, size_t len,
+static int mmap_my_ion_buffer(int ionfd, ion_user_handle_t handle, size_t len,
 			char **buf, int *map_fd)
 {
 	struct ion_fd_data fd_data;
@@ -142,37 +143,26 @@ static int alloc_and_map_some_ion(int ionfd,
 	return rc;
 }
 
-static int basic_ion_sanity_test(struct ion_allocation_data alloc_data)
+int do_basic_ion_sanity_test(int ionfd, ion_user_handle_t handle,
+			unsigned long size)
 {
-	uint8_t *buf;
-	int ionfd, rc = 0;
+	int rc;
 	unsigned long i, squelched = 0;
-	bool integrity_good = true;
 	struct ion_fd_data fd_data;
-	struct ion_custom_data custom_data;
 	struct ion_flush_data flush_data;
+	struct ion_custom_data custom_data;
+	uint8_t *buf;
+	bool integrity_good = true;
 	int error_vals[256];
-	unsigned long size = alloc_data.len;
 
 	memset(error_vals, 0, sizeof(error_vals));
 
-	ionfd = open(ION_DEV, O_RDONLY);
-	if (ionfd < 0) {
-		perror("couldn't open " ION_DEV);
-		rc = ionfd;
-		goto out;
-	}
-
-	rc = alloc_me_up_some_ion(ionfd, &alloc_data);
-	if (rc)
-		goto err0;
-
-	fd_data.handle = alloc_data.handle;
+	fd_data.handle = handle;
 
 	rc = ioctl(ionfd, ION_IOC_MAP, &fd_data);
 	if (rc) {
 		perror("couldn't do ION_IOC_MAP");
-		goto err1;
+		goto err_out;
 	}
 
 	buf = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED,
@@ -181,7 +171,7 @@ static int basic_ion_sanity_test(struct ion_allocation_data alloc_data)
 	if (buf == MAP_FAILED) {
 		perror("couldn't do mmap");
 		rc = (int) MAP_FAILED;
-		goto err2;
+		goto err_close_fd_data;
 	}
 
 	for (i = 0; i < size; ++i)
@@ -189,11 +179,11 @@ static int basic_ion_sanity_test(struct ion_allocation_data alloc_data)
 			printf("Buffer wasn't zero'd at offset %ld! got: %x\n",
 				i, buf[i]);
 			rc = 1;
-			goto err3;
+			goto err_munmap;
 		}
 
 	memset(buf, 0xA5, size);
-	flush_data.handle = alloc_data.handle;
+	flush_data.handle = handle;
 	flush_data.vaddr = buf;
 	flush_data.length = size;
 	custom_data.cmd = ION_IOC_CLEAN_INV_CACHES;
@@ -201,7 +191,7 @@ static int basic_ion_sanity_test(struct ion_allocation_data alloc_data)
 	if (ioctl(ionfd, ION_IOC_CUSTOM, &custom_data)) {
 		perror("Couldn't flush caches");
 		rc = 1;
-		goto err3;
+		goto err_munmap;
 	} else {
 		puts("flushed caches");
 	}
@@ -232,14 +222,36 @@ static int basic_ion_sanity_test(struct ion_allocation_data alloc_data)
 				printf("Saw %d instead of 0xA5 %d times\n",
 					(int) i, error_vals[i]);
 
-err3:
+err_munmap:
 	if (munmap(buf, size)) {
 		rc = 1;
 		perror("couldn't do munmap");
 	}
 
-err2:
+err_close_fd_data:
 	close(fd_data.fd);
+err_out:
+	return rc;
+}
+
+static int basic_ion_sanity_test(struct ion_allocation_data alloc_data)
+{
+	int ionfd, rc = 0;
+	unsigned long size = alloc_data.len;
+
+	ionfd = open(ION_DEV, O_RDONLY);
+	if (ionfd < 0) {
+		perror("couldn't open " ION_DEV);
+		rc = ionfd;
+		goto out;
+	}
+
+	rc = alloc_me_up_some_ion(ionfd, &alloc_data);
+	if (rc)
+		goto err0;
+
+	rc |= do_basic_ion_sanity_test(ionfd, alloc_data.handle, size);
+
 err1:
 	rc |= ioctl(ionfd, ION_IOC_FREE, &alloc_data.handle);
 err0:
@@ -427,69 +439,93 @@ int alloc_mem_list(char **alloc_list, int sizemb)
  * @heap_mask - passed to ION_IOC_ALLOC
  * @flags - passed to ION_IOC_ALLOC
  * @size - passed to ION_IOC_ALLOC
- * @pre_alloc_size - size of memory to malloc before doing the ion alloc
  * @alloc_ms - [output] time taken (in MS) to complete the ION_IOC_ALLOC
  * @map_ms - [output] time taken (in MS) to complete the ION_IOC_MAP + mmap
  * @memset_ms - [output] time taken (in MS) to memset the Ion buffer
  * @free_ms - [output] time taken (in MS) to complete the ION_IOC_FREE
+ * @do_pre_alloc - whether or not we should do a "pre-allocation"
+ * @handle - an Ion handle to use for profiling. If 0, a buffer will be
+ *           allocated for you.
+ * @ionfd - fd to /dev/ion to be used (needed if you're passing in a
+ *          handle). Pass -1 to open /dev/ion and get a new client.
+ * @do_free - whether or not we should free the handle when we're done with it
  *
  * Returns 0 on success, 1 on failure.
  */
-static int profile_alloc_for_heap(unsigned int heap_mask,
-				unsigned int flags, unsigned int size,
-				int pre_alloc_size,
-				double *alloc_ms, double *map_ms,
-				double *memset_ms, double *free_ms)
+int do_profile_alloc_for_heap(unsigned int heap_mask,
+			unsigned int flags, unsigned int size,
+			double *alloc_ms, double *map_ms,
+			double *memset_ms, double *free_ms,
+			bool do_pre_alloc, ion_user_handle_t handle,
+			int ionfd, bool do_free)
 {
-	int ionfd, rc = 0, rc2;
+	int rc = 0, rc2;
 	uint8_t *buf = MAP_FAILED;
 	struct ion_fd_data fd_data;
 	struct timeval tv_before, tv_after, tv_result;
-	struct ion_allocation_data alloc_data = {
-		.align	   = SZ_4K,
-		.len	   = size,
-		.heap_mask = heap_mask,
-		.flags	   = flags,
-	};
-	char *pre_alloc_list[MAX_PRE_ALLOC_SIZE];
-	memset(pre_alloc_list, 0, MAX_PRE_ALLOC_SIZE * sizeof(char *));
+	char **pre_alloc_list = NULL;
+	bool need_to_close_ionfd = true;
 
-	*alloc_ms = 0;
-	*free_ms = 0;
+	if (do_pre_alloc) {
+		char *plist[MAX_PRE_ALLOC_SIZE];
+		memset(plist, 0, MAX_PRE_ALLOC_SIZE * sizeof(char *));
+		if (alloc_mem_list(plist, ion_pre_alloc_size) < 0) {
+			rc = 1;
+			perror("couldn't create pre-allocated buffer");
+			goto out;
+		}
+		pre_alloc_list = plist;
+	}
+
+	if (alloc_ms)
+		*alloc_ms = 0;
+	if (free_ms)
+		*free_ms = 0;
 	if (map_ms) *map_ms = 0;
 	if (memset_ms) *memset_ms = 0;
 
-	if (alloc_mem_list(pre_alloc_list, pre_alloc_size) < 0) {
-		rc = 1;
-		perror("couldn't create pre-allocated buffer");
-		goto out;
-	}
-
-	ionfd = open(ION_DEV, O_RDONLY);
 	if (ionfd < 0) {
-		rc = 1;
-		perror("couldn't open " ION_DEV);
-		goto free_mem_list;
+		ionfd = open(ION_DEV, O_RDONLY);
+		if (ionfd < 0) {
+			rc = 1;
+			perror("couldn't open " ION_DEV);
+			goto free_mem_list;
+		}
+	} else {
+		need_to_close_ionfd = false;
 	}
 
-	rc = gettimeofday(&tv_before, NULL);
-	if (rc) {
-		perror("couldn't get time of day");
-		goto close_ion;
-	}
 
-	rc2 = ioctl(ionfd, ION_IOC_ALLOC, &alloc_data);
-	rc = gettimeofday(&tv_after, NULL);
-	if (rc2) {
-		rc = rc2;
-		goto close_ion;
-	}
-	if (rc) {
-		perror("couldn't get time of day");
-		goto free;
-	}
+	if (!handle) {
+		struct ion_allocation_data alloc_data = {
+			.align	   = SZ_4K,
+			.len	   = size,
+			.heap_mask = heap_mask,
+			.flags	   = flags,
+		};
 
-	*alloc_ms = timeval_ms_diff(tv_after, tv_before);
+		rc = gettimeofday(&tv_before, NULL);
+		if (rc) {
+			perror("couldn't get time of day");
+			goto close_ion;
+		}
+
+		rc2 = ioctl(ionfd, ION_IOC_ALLOC, &alloc_data);
+		rc = gettimeofday(&tv_after, NULL);
+		if (rc2) {
+			rc = rc2;
+			goto close_ion;
+		}
+		if (rc) {
+			perror("couldn't get time of day");
+			goto free;
+		}
+
+		handle = alloc_data.handle;
+
+		if (alloc_ms)
+			*alloc_ms = timeval_ms_diff(tv_after, tv_before);
+	}
 
 	if (map_ms) {
 		rc = gettimeofday(&tv_before, NULL);
@@ -498,7 +534,7 @@ static int profile_alloc_for_heap(unsigned int heap_mask,
 			goto free;
 		}
 
-		fd_data.handle = alloc_data.handle;
+		fd_data.handle = handle;
 
 		rc = ioctl(ionfd, ION_IOC_MAP, &fd_data);
 		if (rc) {
@@ -558,21 +594,43 @@ fd_data_close:
 	if (rc)
 		perror("couldn't get time of day");
 free:
-	ioctl(ionfd, ION_IOC_FREE, &alloc_data.handle);
-	rc2 = gettimeofday(&tv_after, NULL);
-	if (!rc) {
-		if (rc2) {
-			perror("couldn't get time of day");
-			goto close_ion;
+	if (do_free) {
+		struct ion_handle_data handle_data;
+		handle_data.handle = handle;
+		ioctl(ionfd, ION_IOC_FREE, &handle_data);
+		rc2 = gettimeofday(&tv_after, NULL);
+		if (!rc) {
+			if (rc2) {
+				perror("couldn't get time of day");
+				goto close_ion;
+			}
+			*free_ms = timeval_ms_diff(tv_after, tv_before);
 		}
-		*free_ms = timeval_ms_diff(tv_after, tv_before);
 	}
 close_ion:
-	close(ionfd);
+	if (need_to_close_ionfd)
+		close(ionfd);
 free_mem_list:
-	free_mem_list(pre_alloc_list);
+	if (do_pre_alloc)
+		free_mem_list(pre_alloc_list);
 out:
 	return rc;
+}
+
+/**
+ * Allocates an Ion buffer and profiles it. See
+ * `do_profile_alloc_for_heap'.
+ *
+ * Returns 0 on success, 1 on failure.
+ */
+int profile_alloc_for_heap(unsigned int heap_mask,
+			unsigned int flags, unsigned int size,
+			double *alloc_ms, double *map_ms,
+			double *memset_ms, double *free_ms)
+{
+	return do_profile_alloc_for_heap(
+		heap_mask, flags, size, alloc_ms, map_ms, memset_ms, free_ms,
+		true, 0, -1, true);
 }
 
 static int map_extra_test(void)
@@ -602,9 +660,9 @@ static int profile_kernel_alloc(void)
 	return rc;
 }
 
-static void print_stats_results(const char *name, const char *flags_label,
-				const char *size_string,
-				double stats[], int reps)
+void print_stats_results(const char *name, const char *flags_label,
+			const char *size_string,
+			double stats[], int reps)
 {
 	int i;
 	struct timeval tv;
@@ -628,14 +686,14 @@ static void print_stats_results(const char *name, const char *flags_label,
 		name, flags_label, size_string, average, std_dev, reps);
 }
 
-static void print_a_bunch_of_stats_results(const char *name,
-					const char *flags_label,
-					const char *size_string,
-					double alloc_stats[],
-					double map_stats[],
-					double memset_stats[],
-					double free_stats[],
-					int reps)
+void print_a_bunch_of_stats_results(const char *name,
+				const char *flags_label,
+				const char *size_string,
+				double alloc_stats[],
+				double map_stats[],
+				double memset_stats[],
+				double free_stats[],
+				int reps)
 {
 	char sbuf[70];
 	snprintf(sbuf, 70, "ION_IOC_ALLOC %s", name);
@@ -654,175 +712,207 @@ static void print_a_bunch_of_stats_results(const char *name,
 	print_stats_results(sbuf, flags_label, size_string, free_stats, reps);
 }
 
-static LIST_HEAD(simple_alloc_list, simple_alloc_node) simple_alloc_head;
-
-struct simple_alloc_node {
-	char *alloc_id;
-	ion_user_handle_t handle;
-	LIST_ENTRY(simple_alloc_node) nodes;
+struct string_reader_getline_data {
+	char **lines;
+	int nlines;
+	int linum;
 };
 
-static void do_simple_alloc(int ionfd, struct alloc_profile_entry *pp)
+static const char *alloc_profile_string_reader_getline(
+	struct alloc_profile_reader *reader)
 {
-	struct simple_alloc_node *np;
-	struct ion_allocation_data alloc_data = {
-		.align	   = SZ_4K,
-		.len	   = pp->u.simple_alloc_op.size,
-		.heap_mask = pp->u.simple_alloc_op.heap_id,
-		.flags	   = pp->u.simple_alloc_op.flags,
-	};
-
-	MALLOC(struct simple_alloc_node *,
-		np, sizeof(struct simple_alloc_node));
-
-	if (alloc_me_up_some_ion(ionfd, &alloc_data))
-		err(1, "Couldn't do Ion alloc");
-
-	np->handle = alloc_data.handle;
-	np->alloc_id = pp->u.simple_alloc_op.alloc_id;
-	LIST_INSERT_HEAD(&simple_alloc_head, np, nodes);
+	struct string_reader_getline_data *data = reader->priv;
+	if (data->linum > data->nlines)
+		return NULL;
+	return data->lines[data->linum++ - 1];
 }
 
-static void do_simple_free(int ionfd, struct alloc_profile_entry *pp)
+static struct alloc_profile_entry *get_alloc_profile_from_string(
+	const char *eval_program)
 {
-	struct simple_alloc_node *np;
-
-	for (np = simple_alloc_head.lh_first;
-	     np != NULL;
-	     np = np->nodes.le_next) {
-		struct ion_handle_data data;
-		if (strcmp(np->alloc_id, pp->u.simple_free_op.alloc_id))
-			continue;
-		data.handle = np->handle;
-		if (ioctl(ionfd, ION_IOC_FREE, &data))
-			err(1, "Couldn't do ION_IOC_FREE");
-		LIST_REMOVE(np, nodes);
-		free(np);
-	}
-}
-
-static int heap_profiling(int pre_alloc_size, const int nreps,
-			const char *alloc_profile_path)
-{
-	int max_reps = 0;
-	int simple_ion_fd = -1;
-	double *alloc_stats = NULL;
-	double *map_stats = NULL;
-	double *memset_stats = NULL;
-	double *free_stats = NULL;
-	bool using_default = false;
-	struct alloc_profile_entry *pp;
+	const char *tmp;
+	char **lines;
 	struct alloc_profile_entry *alloc_profile;
-	if (alloc_profile_path) {
-		alloc_profile = get_alloc_profile(alloc_profile_path);
+	struct alloc_profile_reader reader;
+	struct string_reader_getline_data reader_data;
+	int nlines = 1, i;
+
+	for (tmp = eval_program; *tmp != '\0'; ++tmp) {
+		if (*tmp == ';')
+			nlines++;
+	}
+
+	MALLOC(char **, lines, sizeof(*lines) * nlines);
+
+	for (i = 0; i < nlines; ++i)
+		MALLOC(char *, lines[i], MAX_ALLOC_PROFILE_LINE_LEN);
+
+	i = split_string(eval_program, ';', lines, MAX_ALLOC_PROFILE_LINE_LEN);
+	if (i != nlines) {
+		warn("Error parsing --eval program! Expected %d lines, got %d",
+			nlines, i);
+		return NULL;
+	}
+
+	reader.getline = alloc_profile_string_reader_getline;
+	reader.priv = &reader_data;
+	reader_data.lines = lines;
+	reader_data.nlines = nlines;
+	reader_data.linum = 1;
+
+	/**
+	 * get_alloc_profile will run the necessary .ctor and
+	 * .parse callbacks to build up an array of
+	 * alloc_profile_entry objects
+	 */
+	alloc_profile = get_alloc_profile(&reader);
+
+	if (!alloc_profile)
+		warnx("Couldn't parse --eval program");
+
+	for (i = 0; i < nlines; ++i)
+		free(lines[i]);
+
+	free(lines);
+
+	return alloc_profile;
+}
+
+struct file_reader_getline_data {
+	char *buf;
+	FILE *fp;
+	int linum;
+	const char const *path;
+};
+
+static const char *alloc_profile_file_reader_getline(
+	struct alloc_profile_reader *reader)
+{
+	char *buf;
+	struct file_reader_getline_data *data = reader->priv;
+
+	for (;;) {
+		buf = fgets(data->buf, MAX_ALLOC_PROFILE_LINE_LEN, data->fp);
+		if (!buf) {
+			if (!feof(data->fp))
+				err(1, "Error reading line %d from %s",
+					data->linum, data->path);
+			return NULL;
+		}
+		if (!(buf[0] == '#' || buf[0] == '\n' || buf[0] == '\r'))
+			break;
+	}
+	data->linum++;
+	/* strip off trailing newline */
+	data->buf[strlen(data->buf) - 1] = '\0';
+	return data->buf;
+}
+
+static struct alloc_profile_entry *get_alloc_profile_from_file(
+	const char *alloc_profile_path)
+{
+	struct alloc_profile_entry *alloc_profile;
+	struct file_reader_getline_data reader_data;
+	struct alloc_profile_reader reader;
+	bool using_stdin = !strcmp(alloc_profile_path, "-");
+	int rc = 0;
+
+	reader.getline = alloc_profile_file_reader_getline;
+	reader.priv = &reader_data;
+	reader_data.linum = 1;
+	reader_data.path = alloc_profile_path;
+
+	if (!alloc_profile_path)
+		alloc_profile_path = ALLOC_PROFILES_PATH_STRING "/builtin.txt";
+
+	printf("Using allocation profile: %s\n",
+		using_stdin ? "(STDIN)" : alloc_profile_path);
+
+	MALLOC(char *, reader_data.buf, MAX_ALLOC_PROFILE_LINE_LEN);
+
+	if (using_stdin) {
+		reader_data.fp = stdin;
 	} else {
-		alloc_profile = get_default_alloc_profile();
-		using_default = true;
+		reader_data.fp = fopen(alloc_profile_path, "r");
+		if (!reader_data.fp)
+			err(1, "Couldn't read %s\n", alloc_profile_path);
+	}
+
+	/**
+	 * get_alloc_profile will run the necessary .ctor and
+	 * .parse callbacks to build up an array of
+	 * alloc_profile_entry objects
+	 */
+	alloc_profile = get_alloc_profile(&reader);
+
+	if (!alloc_profile)
+		warnx("Couldn't parse allocation profile: %s\n",
+			alloc_profile_path);
+
+	if (!using_stdin)
+		fclose(reader_data.fp);
+
+	return alloc_profile;
+}
+
+static int heap_profiling(struct alloc_profile_entry *alloc_profile)
+{
+	struct alloc_profile_entry *entry;
+	struct alloc_profile_handler *iter;
+	int rc = 0;
+
+	/**
+	 * Run .global_setup callbacks for any handlers being used in
+	 * this allocation profile
+	 */
+	for_each_alloc_profile_handler(iter) {
+		int (*gsetup)(struct alloc_profile_entry entries[]) = NULL;
+		for_each_alloc_profile_entry(entry, alloc_profile) {
+			if (entry->handler == iter) {
+				gsetup = iter->ops->global_setup;
+				break;
+			}
+		}
+		if (gsetup)
+			if (gsetup(alloc_profile))
+				warn("global_setup failed for %s!",
+					iter->keyword);
 	}
 
 	puts("All times are in milliseconds unless otherwise indicated");
 	printf(ST_PREFIX_PREALLOC_SIZE " pre-alloc size (MB): %d\n",
-		pre_alloc_size);
-	/* printf(ST_PREFIX_NUM_REPS "num reps: %d\n", nreps); */
+		ion_pre_alloc_size);
 
-	/*
-	 * Rather than malloc'ing and free'ing just enough space on
-	 * each iteration, let's get the max needed up front. This
-	 * will help keep things a little more equal during the actual
-	 * timings.
+	/* Run .run callbacks */
+	for_each_alloc_profile_entry(entry, alloc_profile)
+		rc |= entry->handler->ops->run(entry);
+
+	/**
+	 * Run .global_teardown callbacks for any handlers being used
+	 * in this allocation profile
 	 */
-	for (pp = alloc_profile; pp->op != OP_NONE; ++pp)
-		if (pp->op == OP_ALLOC)
-			max_reps = MAX(max_reps, pp->u.alloc_op.reps);
-
-	if (max_reps) {
-		MALLOC(double *, alloc_stats, sizeof(double) * max_reps);
-		MALLOC(double *, map_stats, sizeof(double) * max_reps);
-		MALLOC(double *, memset_stats, sizeof(double) * max_reps);
-		MALLOC(double *, free_stats, sizeof(double) * max_reps);
+	for_each_alloc_profile_handler(iter) {
+		struct alloc_profile_entry *entry;
+		void (*gteardown)(void) = NULL;
+		for_each_alloc_profile_entry(entry, alloc_profile) {
+			if (entry->handler == iter) {
+				gteardown = iter->ops->global_teardown;
+				break;
+			}
+		}
+		if (gteardown)
+			gteardown();
 	}
 
-	for (pp = alloc_profile; pp->op != OP_NONE; ++pp) {
-		int i;
-		int reps;
-
-		switch (pp->op) {
-		case OP_ALLOC:
-		{
-			if (using_default && nreps > 0)
-				reps = nreps;
-			else
-				reps = pp->u.alloc_op.reps;
-			for (i = 0; i < reps; ++i) {
-				if (profile_alloc_for_heap(
-					pp->u.alloc_op.heap_id,
-					pp->u.alloc_op.flags,
-					pp->u.alloc_op.size,
-					pre_alloc_size,
-					&alloc_stats[i],
-					pp->u.alloc_op.profile_mmap
-					? &map_stats[i] : NULL,
-					pp->u.alloc_op.profile_memset
-					? &memset_stats[i] : NULL,
-					&free_stats[i])
-					&& !pp->u.alloc_op.quiet)
-					warn("Couldn't allocate %s from %s",
-						pp->u.alloc_op.size_string,
-						pp->u.alloc_op.heap_id_string);
-			}
-			print_a_bunch_of_stats_results(
-				pp->u.alloc_op.heap_id_string,
-				pp->u.alloc_op.flags_string,
-				pp->u.alloc_op.size_string,
-				alloc_stats,
-				pp->u.alloc_op.profile_mmap
-				? map_stats : NULL,
-				pp->u.alloc_op.profile_memset
-				? memset_stats : NULL,
-				free_stats,
-				reps);
-			putchar('\n');
-			fflush(stdout);
-			break;
-		}
-		case OP_SLEEP:
-		{
-			usleep(pp->u.sleep_op.time_us);
-			break;
-		}
-		case OP_PRINT:
-		{
-			puts(pp->u.print_op.text);
-			break;
-		}
-		case OP_SIMPLE_ALLOC:
-		{
-			if (simple_ion_fd == -1) {
-				simple_ion_fd = open(ION_DEV, O_RDONLY);
-				if (simple_ion_fd < 0)
-					err(1, "couldn't open " ION_DEV);
-			}
-			do_simple_alloc(simple_ion_fd, pp);
-			break;
-		}
-		case OP_SIMPLE_FREE:
-		{
-			do_simple_free(simple_ion_fd, pp);
-			break;
-		}
-		default:
-			errx(1, "Unknown op: %d", pp->op);
-		}
+	/* Run .dtor callbacks and free allocations made with priv_size */
+	for_each_alloc_profile_entry(entry, alloc_profile) {
+		if (entry->handler->ops->dtor)
+			entry->handler->ops->dtor(entry);
+		if (entry->handler->priv_size)
+			free(entry->priv);
 	}
 
-	free(alloc_stats);
-	free(map_stats);
-	free(memset_stats);
-	free(free_stats);
-
-	if (simple_ion_fd >= 0)
-		close(simple_ion_fd);
-	return 0;
+	return rc;
 }
 
 static int oom_test(void)
@@ -1160,12 +1250,11 @@ static int file_exists(const char const *fname)
 	"  -b         Do basic sanity tests\n"				\
 	"  -z         Size (in bytes) of buffer for basic sanity tests\n" \
 	"             (default=1048576 (1MB))\n"			\
-	"  -e[REPS]   Do Ion heap profiling. Optionally specify number of reps\n" \
-	"             E.g.: -e10 would do 10 reps (default=100). The number\n" \
-	"             of reps is only used when the default allocation profile\n" \
-	"             is used (i.e. when -i is not given)\n"		\
+	"  -e         Do Ion heap profiling.\n"				\
 	"  -i file    Input `alloc profile' for heap profiling (-e)\n"	\
-	"             (Runs a general default profile if omitted)\n"	\
+	"             (Runs a general default profile if omitted).\n"	\
+	"             If - is given, the allocation profile is read\n"	\
+	"             from stdin.\n"					\
 	"  -k         Do kernel alloc profiling (requires kernel module)\n" \
 	"  -l         Do leak test (leak an ion handle)\n"		\
 	"  -m         Do map extra test (requires kernel module)\n"	\
@@ -1180,7 +1269,10 @@ static int file_exists(const char const *fname)
 	"             Does some memcpy's between various types of Ion buffers\n" \
 	"  --mmap-memcpy-test\n" \
 	"             Does some memcpy's between some large buffers allocated\n" \
-	"             by mmap\n"
+	"             by mmap\n"					\
+	"  --eval PROGRAM\n"						\
+	"             Evaluates PROGRAM as an allocation profile.\n"	\
+	"             Multiple commands should be separated by a semi-colon (;).\n"
 
 static void usage(char *progname)
 {
@@ -1190,8 +1282,11 @@ static void usage(char *progname)
 static struct option memory_prof_options[] = {
 	{"ion-memcpy-test", no_argument, 0, 0},
 	{"mmap-memcpy-test", no_argument, 0, 0},
+	{"eval", required_argument, 0, 0},
 	{0, 0, 0, 0}
 };
+
+int ion_pre_alloc_size = ION_PRE_ALLOC_SIZE_DEFAULT;
 
 int main(int argc, char *argv[])
 {
@@ -1205,13 +1300,11 @@ int main(int argc, char *argv[])
 	bool do_leak_test = false;
 	bool do_ion_memcpy_test = false;
 	bool do_mmap_memcpy_test = false;
-	const char *alloc_profile = NULL;
+	bool did_something = false;
+	char *alloc_profile_path = NULL;
 	int num_reps = 1;
-	int num_heap_prof_reps = -1;
-	int ion_pre_alloc_size = ION_PRE_ALLOC_SIZE_DEFAULT;
 	int option_index = 0;
-
-	LIST_INIT(&simple_alloc_head);
+	char *eval_program = NULL;
 
 	while (-1 != (opt = getopt_long(
 				argc,
@@ -1233,6 +1326,12 @@ int main(int argc, char *argv[])
 				do_mmap_memcpy_test = true;
 				break;
 			}
+			if (strcmp("eval",
+					memory_prof_options[option_index].name)
+				== 0) {
+				eval_program = strdup(optarg);
+				break;
+			}
 			printf("Unhandled longopt: %s\n",
 				memory_prof_options[option_index].name);
 			break;
@@ -1245,15 +1344,14 @@ int main(int argc, char *argv[])
 			break;
 		case 's':
 		case 'e':
-			if (optarg)
-				num_heap_prof_reps = atoi(optarg);
 			do_heap_profiling = true;
 			break;
 		case 'i':
-			alloc_profile = optarg;
-			if (!file_exists(alloc_profile))
+			alloc_profile_path = strdup(optarg);
+			if (strcmp(alloc_profile_path, "-") &&
+				!file_exists(alloc_profile_path))
 				err(1, "Can't read alloc profile file: %s",
-					alloc_profile);
+					alloc_profile_path);
 			break;
 		case 'k':
 			do_kernel_alloc_profiling = true;
@@ -1292,31 +1390,60 @@ int main(int argc, char *argv[])
 	set_oom_score_adj_self(-1000);
 	set_oom_score_adj_parent(-1000);
 
-	if (do_basic_sanity_tests)
+	if (do_basic_sanity_tests) {
 		for (i = 0; i < num_reps; ++i)
 			rc |= basic_sanity_tests(basic_sanity_size);
-	if (do_map_extra_test)
+		did_something = true;
+	}
+	if (do_map_extra_test) {
 		for (i = 0; i < num_reps; ++i)
 			rc |= map_extra_test();
-	if (do_heap_profiling)
+		did_something = true;
+	}
+	if (do_heap_profiling) {
+		struct alloc_profile_entry *alloc_profile
+			= get_alloc_profile_from_file(alloc_profile_path);
 		for (i = 0; i < num_reps; ++i)
-			rc |= heap_profiling(ion_pre_alloc_size,
-					num_heap_prof_reps, alloc_profile);
-	if (do_kernel_alloc_profiling)
+			rc |= heap_profiling(alloc_profile);
+		did_something = true;
+	}
+	if (eval_program) {
+		struct alloc_profile_entry *alloc_profile
+			= get_alloc_profile_from_string(eval_program);
+		rc |= heap_profiling(alloc_profile);
+		did_something = true;
+	}
+	if (do_kernel_alloc_profiling) {
 		for (i = 0; i < num_reps; ++i)
 			rc |= profile_kernel_alloc();
-	if (do_oom_test)
+		did_something = true;
+	}
+	if (do_oom_test) {
 		for (i = 0; i < num_reps; ++i)
 			rc |= oom_test();
-	if (do_leak_test)
+		did_something = true;
+	}
+	if (do_leak_test) {
 		for (i = 0; i < num_reps; ++i)
 			rc |= leak_test();
+		did_something = true;
+	}
 
-	if (do_ion_memcpy_test)
+	if (do_ion_memcpy_test) {
 		rc |= ion_memcpy_test();
+		did_something = true;
+	}
 
-	if (do_mmap_memcpy_test)
+	if (do_mmap_memcpy_test) {
 		rc |= mmap_memcpy_test();
+		did_something = true;
+	}
+
+	if (!did_something)
+		printf("Nothing to do. Try %s -h\n", argv[0]);
+
+	free(eval_program);
+	free(alloc_profile_path);
 
 	return rc;
 }
