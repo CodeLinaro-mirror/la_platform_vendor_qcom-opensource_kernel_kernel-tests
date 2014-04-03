@@ -23,7 +23,9 @@ LOCAL_SRC_FILES += memory_prof.c \
 	op-simple-ops.c \
 	op-sleep.c \
 	op-alloc-pages.c \
-	op-unused-client-ops.c
+	op-unused-client-ops.c \
+	op-user-alloc.c \
+	op-iommu-map-range.c
 
 
 LOCAL_C_INCLUDES := $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr/include/

@@ -660,6 +660,20 @@ static int profile_kernel_alloc(void)
 	return rc;
 }
 
+void compute_stats(double stats[], int num,
+		double *average, double *std_dev)
+{
+	int i;
+	double sum = 0, sum_of_squares = 0;
+	for (i = 0; i < num; ++i)
+		sum += stats[i];
+	*average = sum / num;
+
+	for (i = 0; i < num; ++i)
+		sum_of_squares += pow(stats[i] - *average, 2);
+	*std_dev = sqrt(sum_of_squares / num);
+}
+
 void print_stats_results(const char *name, const char *flags_label,
 			const char *size_string,
 			double stats[], int reps)
@@ -667,17 +681,9 @@ void print_stats_results(const char *name, const char *flags_label,
 	int i;
 	struct timeval tv;
 	unsigned long long time_ms;
-	double sum = 0, sum_of_squares = 0, average, std_dev;
+	double average, std_dev;
 
-	for (i = 0; i < reps; ++i) {
-		sum += stats[i];
-	}
-	average = sum / reps;
-
-	for (i = 0; i < reps; ++i) {
-		sum_of_squares += pow(stats[i] - average, 2);
-	}
-	std_dev = sqrt(sum_of_squares / reps);
+	compute_stats(stats, reps, &average, &std_dev);
 
 	gettimeofday(&tv, NULL);
 	time_ms = TV_TO_MS(tv);
@@ -748,11 +754,10 @@ static struct alloc_profile_entry *get_alloc_profile_from_string(
 		MALLOC(char *, lines[i], MAX_ALLOC_PROFILE_LINE_LEN);
 
 	i = split_string(eval_program, ';', lines, MAX_ALLOC_PROFILE_LINE_LEN);
-	if (i != nlines) {
-		warn("Error parsing --eval program! Expected %d lines, got %d",
+	if (i != nlines)
+		errx(1,
+			"Error parsing --eval program! Expected %d lines, got %d (check for trailing ;)",
 			nlines, i);
-		return NULL;
-	}
 
 	reader.getline = alloc_profile_string_reader_getline;
 	reader.priv = &reader_data;
@@ -768,7 +773,7 @@ static struct alloc_profile_entry *get_alloc_profile_from_string(
 	alloc_profile = get_alloc_profile(&reader);
 
 	if (!alloc_profile)
-		warnx("Couldn't parse --eval program");
+		errx(1, "Couldn't parse --eval program");
 
 	for (i = 0; i < nlines; ++i)
 		free(lines[i]);
@@ -814,7 +819,8 @@ static struct alloc_profile_entry *get_alloc_profile_from_file(
 	struct alloc_profile_entry *alloc_profile;
 	struct file_reader_getline_data reader_data;
 	struct alloc_profile_reader reader;
-	bool using_stdin = !strcmp(alloc_profile_path, "-");
+	bool using_stdin = alloc_profile_path &&
+		!strcmp(alloc_profile_path, "-");
 	int rc = 0;
 
 	reader.getline = alloc_profile_file_reader_getline;
@@ -846,7 +852,7 @@ static struct alloc_profile_entry *get_alloc_profile_from_file(
 	alloc_profile = get_alloc_profile(&reader);
 
 	if (!alloc_profile)
-		warnx("Couldn't parse allocation profile: %s\n",
+		errx(1, "Couldn't parse allocation profile: %s\n",
 			alloc_profile_path);
 
 	if (!using_stdin)

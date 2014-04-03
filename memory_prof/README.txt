@@ -83,6 +83,8 @@ Appendix A: Allocation Profiles for memory_prof
         - alloc_pages
         - create_unused_client
         - free_all_unused_clients
+        - user_alloc
+        - iommu_map_range
 
     Each operation is described in detail below.
 
@@ -105,7 +107,7 @@ Appendix A: Allocation Profiles for memory_prof
           reps
           heap_id
           flags
-          alloc_size_bytes
+          alloc_size
           alloc_size_label
           quiet_on_failure
           profile_mmap
@@ -121,10 +123,9 @@ Appendix A: Allocation Profiles for memory_prof
                  ION_FLAG_* constants (e.g.:
                  ION_SECURE|ION_FLAG_CACHED). No spaces please.
 
-      - alloc_size_bytes :: The number of bytes to be allocated. This
-           field can be formatted in octal, decimal, or hex, but '0' and
-           '0x' prefixes must be used for octal and hex,
-           respectively. See STRTOL(3) where base == 0.
+      - alloc_size :: The size of the buffer to be allocated. Can be
+        any valid size string (e.g. "4KB", "2MB", etc). Supported
+        suffixes are "KB" "MB" and "GB" (or no suffix for bytes).
 
       - alloc_size_label :: A human- (and script-) readable string
            describing the allocation size
@@ -175,14 +176,14 @@ Appendix A: Allocation Profiles for memory_prof
           alloc_id
           heap_id
           flags
-          alloc_size_bytes
+          alloc_size
           alloc_size_label
 
       - alloc_id :: a user-defined ID that can be used in a
         `simple_free' line (see below) to free this allocation. This
         can actually be any string.
 
-      - heap_id, flags, alloc_size_bytes, alloc_size_label :: the same
+      - heap_id, flags, alloc_size, alloc_size_label :: the same
         was as for the `alloc' op, above
 
       See `simple_free' for an example of how this can be used.
@@ -303,3 +304,73 @@ Appendix A: Allocation Profiles for memory_prof
       When `op' == free_all_unused_clients, all clients previously
       created with create_unused_client are free'd by close()'ing all
       file descriptors returned by the previous calls to open().
+
+    o `op' == user_alloc
+
+      When `op' == user_alloc, profile the libc `malloc' or `mmap'
+      functions.
+
+      The following remaining fields are defined:
+
+          allocator
+          alloc_size
+          usage_size
+          usage_fn
+
+      - allocator :: the underlying memory allocation function to
+        profile. Currently supported values: "malloc", "mmap". Note
+        that when mmap is used we also pass the MAP_POPULATE flag, so
+        the result will also include the time taken to fault the pages
+        in.
+
+      - alloc_size :: the size of the buffer to profile. Can be any
+        valid size string (e.g. "4KB", "2MB", etc). Supported suffixes
+        are "KB" "MB" and "GB" (or no suffix for bytes).
+
+      - usage_size :: how many of the allocated bytes to run through
+        usage_fn. Can be any valid size string, similar to alloc_size.
+
+      - usage_fn :: the function to use to fiddle with the allocated
+        memory. Supported values:
+
+          - nop :: don't touch the memory
+
+          - memset-n :: memset the memory to `n'
+
+            `n' is passed to `strtol' with a `base' of 0 so it can
+            take any of the values supported there (see strtol(3)).
+
+            e.g. memset-0xa5 would result in memset(buf, 0xa5, size)
+                 memset-0 would result in memset(buf, 0, size)
+
+    o `op' == iommu_map_range
+
+      When `op' == iommu_map_range, profile the iommu_map_range kernel
+      function.
+
+      The following remaining fields are defined:
+
+          domain_name
+          chunk_order
+          nchunks
+          prot
+
+      - domain_name :: the Iommu domain to use
+
+      - chunk_order :: the order of the pages to be used for each
+        chunk
+
+      - nchunks :: how many chunks to allocate
+
+      - prot :: protection flags to be used for the mapping. Similar
+        to the gfp_flags field for the `alloc_pages' op, the real
+        kernel Iommu prot flags are not exported to userspace so we
+        create some of our own definitions that later get mapped to
+        the kernel's Iommu prot flags
+
+          MP_IOMMU_WRITE
+          MP_IOMMU_READ
+          MP_IOMMU_CACHE
+
+        The note on the gfp_kernel field about flag composition also
+        applies here.
