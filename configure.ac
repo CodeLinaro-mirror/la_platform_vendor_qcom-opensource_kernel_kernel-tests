@@ -2,6 +2,7 @@ AC_PREREQ(2.64)
 
 AC_INIT([kernel-tests],[1.0.0])
 AM_INIT_AUTOMAKE([-Wall -Werror gnu foreign])
+m4_ifdef([AM_PROG_AR], [AM_INIT_AUTOMAKE([-Wall -Werror gnu foreign -Wno-extra-portability -Wno-portability])])
 
 AM_MAINTAINER_MODE
 
@@ -11,6 +12,7 @@ AC_CONFIG_MACRO_DIR([m4])
 # Checks for programs.
 AC_PROG_CC
 AM_PROG_CC_C_O
+m4_ifdef([AM_PROG_AR], [AM_PROG_AR])
 AC_PROG_LIBTOOL
 AC_PROG_CPP
 AC_PROG_INSTALL
@@ -51,6 +53,14 @@ else
 fi
 AM_CONDITIONAL(KERNELMODULES, [test -n "${with_kernel}"])
 
+msm_iommu_configured=no
+autoconf="${with_kernel}/include/generated/autoconf.h"
+if test -f ${autoconf}; then
+	if grep -q "^#define CONFIG_MSM_IOMMU 1" ${autoconf}; then
+		msm_iommu_configured=yes
+	fi
+fi
+
 #
 # Build all kernel tests by default
 #
@@ -67,7 +77,7 @@ ENABLE_KERNEL_TEST([ion],[include the ion test (default=yes)])
 ENABLE_KERNEL_TEST([ipc_logging],[include the ipc_logging test (default=yes)])
 
 # memory_prof
-ENABLE_KERNEL_TEST([memory_prof],[include the memory profiling test (default=yes)])
+ENABLE_KERNEL_TEST([memory_prof],[include the memory profiling test (default=yes)],[$msm_iommu_configured])
 
 # msm-bus
 ENABLE_KERNEL_TEST([msm-bus],[include the MSM bus test (default=yes)])
