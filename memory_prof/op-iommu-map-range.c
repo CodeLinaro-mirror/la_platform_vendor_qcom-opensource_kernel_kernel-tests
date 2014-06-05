@@ -38,14 +38,17 @@
 #include "alloc_profiles.h"
 
 struct iommu_map_range_op {
-	struct mp_iommu_map_range_test_args args;
+	struct mp_iommu_map_test_args args;
 	char prot_string[MAX_FLAGS_STRING_LEN];
+	char flags_string[MAX_FLAGS_STRING_LEN];
 };
 
-#define LINE_IDX_DOMAIN_NAME 1
+#define LINE_IDX_CTX_NAME 1
 #define LINE_IDX_CHUNK_ORDER 2
 #define LINE_IDX_NCHUNKS 3
-#define LINE_IDX_PROT 4
+#define LINE_IDX_ITERATIONS 4
+#define LINE_IDX_PROT 5
+#define LINE_IDX_FLAGS 6
 
 static int memory_prof_fd;
 
@@ -67,12 +70,16 @@ static int op_iommu_map_range_parse(struct alloc_profile_entry *entry,
 				struct line_info *li)
 {
 	struct iommu_map_range_op *op = entry->priv;
-	STRNCPY_SAFE(op->args.domain_name, li->words[LINE_IDX_DOMAIN_NAME],
-		MAX_IOMMU_DOMAIN_NAME);
+	STRNCPY_SAFE(op->args.ctx_name, li->words[LINE_IDX_CTX_NAME],
+		MAX_IOMMU_CTX_NAME);
 	STRTOL(op->args.chunk_order, li->words[LINE_IDX_CHUNK_ORDER], 0);
 	STRTOL(op->args.nchunks, li->words[LINE_IDX_NCHUNKS], 0);
+	STRTOL(op->args.iterations, li->words[LINE_IDX_ITERATIONS], 0);
 	op->args.prot = parse_flags(li->words[LINE_IDX_PROT]);
 	STRNCPY_SAFE(op->prot_string, li->words[LINE_IDX_PROT],
+		MAX_FLAGS_STRING_LEN);
+	op->args.flags = parse_flags(li->words[LINE_IDX_FLAGS]);
+	STRNCPY_SAFE(op->flags_string, li->words[LINE_IDX_FLAGS],
 		MAX_FLAGS_STRING_LEN);
 	return 0;
 }
@@ -86,10 +93,17 @@ static int op_iommu_map_range_run(struct alloc_profile_entry *entry)
 		return 1;
 	}
 	printf(ST_PREFIX_DATA_ROW
-		" iommu_map_range time: %llu us domain: %s chunk_order: %lu nchunks: %d flags: %s ",
+		" iommu_map_range time %llu us, ave: %llu us, min: %llu, max: %llu ctx: %s iterations: %u chunk_order: %zu nchunks: %d prot: %s flags: %s\n",
 		op->args.time_elapsed_us,
-		op->args.domain_name, (unsigned long) op->args.chunk_order,
-		op->args.nchunks, op->prot_string);
+		op->args.time_elapsed_us / op->args.iterations,
+		op->args.time_elapsed_min_us,
+		op->args.time_elapsed_max_us,
+		op->args.ctx_name,
+		op->args.iterations,
+		op->args.chunk_order,
+		op->args.nchunks,
+		op->prot_string,
+		op->flags_string);
 	return 0;
 }
 
