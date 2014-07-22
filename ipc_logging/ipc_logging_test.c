@@ -233,7 +233,7 @@ static void ipc_logging_ut_basic(struct seq_file *s)
 	seq_printf(s, "Running %s\n", __func__);
 	do {
 		ipc_log_test_ctxt = ipc_log_context_create(ipc_log_test_pages,
-							"ipc_logging_test");
+							"ipc_logging_test", 0);
 		UT_ASSERT_PTR(ipc_log_test_ctxt, !=, NULL);
 
 		ipc_log_string(ipc_log_test_ctxt, "%s", test_data);

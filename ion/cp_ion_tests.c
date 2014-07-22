@@ -107,7 +107,7 @@ static int test_sec_alloc(const char *ion_dev, const char *msm_ion_dev,
 	}
 	alloc_data.len = test_data->size;
 	alloc_data.align = test_data->align;
-	alloc_data.heap_mask = test_data->heap_mask;
+	alloc_data.heap_id_mask = test_data->heap_mask;
 	alloc_data.flags = ION_SECURE;
 
 	rc = ioctl(ion_fd, ION_IOC_ALLOC, &alloc_data);
@@ -116,7 +116,7 @@ static int test_sec_alloc(const char *ion_dev, const char *msm_ion_dev,
 		goto cp_alloc_err;
 	}
 	sec_alloc_data.len = test_data->size;
-	sec_alloc_data.heap_mask = test_data->heap_mask;
+	sec_alloc_data.heap_id_mask = test_data->heap_mask;
 	sec_alloc_data.flags = test_data->flags;
 	sec_alloc_data.align = test_data->align;
 	rc = ioctl(ion_fd, ION_IOC_ALLOC, &sec_alloc_data);
@@ -250,7 +250,7 @@ static int test_sec_map(const char *ion_dev, const char *msm_ion_dev,
 	}
 	alloc_data.len = test_data->size;
 	alloc_data.align = test_data->align;
-	alloc_data.heap_mask = test_data->heap_mask;
+	alloc_data.heap_id_mask = test_data->heap_mask;
 	alloc_data.flags = test_data->flags;
 	rc = ioctl(ion_fd, ION_IOC_ALLOC, &alloc_data);
 	if (rc) {

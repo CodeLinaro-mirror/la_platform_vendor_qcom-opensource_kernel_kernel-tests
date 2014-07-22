@@ -432,7 +432,7 @@ int test_kuimport(const char *ion_dev, const char *msm_ion_dev,
 	if (test_type == NOMINAL_TEST) {
 		alloc_data.len = test_data->size;
 		alloc_data.align = test_data->align;
-		alloc_data.heap_mask = test_data->heap_mask;
+		alloc_data.heap_id_mask = test_data->heap_mask;
 		alloc_data.flags = test_data->flags;
 		rc = ioctl(ion_fd, ION_IOC_ALLOC, &alloc_data);
 		if (rc) {
@@ -535,7 +535,7 @@ int test_ubuf_attr(const char *ion_dev, const char *msm_ion_dev,
 		}
 		alloc_data.len = test_data->size;
 		alloc_data.align = test_data->align;
-		alloc_data.heap_mask = test_data->heap_mask;
+		alloc_data.heap_id_mask = test_data->heap_mask;
 		alloc_data.flags = test_data->flags;
 		rc = ioctl(ion_fd, ION_IOC_ALLOC, &alloc_data);
 		if (rc) {
@@ -605,7 +605,7 @@ kubuf_id_err:
 		}
 		alloc_data.len = test_data->size;
 		alloc_data.align = test_data->align;
-		alloc_data.heap_mask = test_data->heap_mask;
+		alloc_data.heap_id_mask = test_data->heap_mask;
 		alloc_data.flags = test_data->flags;
 		rc = ioctl(ion_fd, ION_IOC_ALLOC, &alloc_data);
 		if (rc) {
