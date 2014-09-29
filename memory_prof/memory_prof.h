@@ -79,6 +79,19 @@ struct alloc_profile_entry {
 	struct alloc_profile_handler *handler;
 };
 
+enum size_type {
+	ST_BYTES,
+	ST_KB,
+	ST_MB,
+	ST_GB,
+};
+
+struct size_suffix_size_type_mapping {
+	char *suffix;
+	enum size_type size_type;
+	unsigned long multiplier;
+};
+
 /**
  * A set of callbacks to be used for reading allocation profiles from
  * various sources.
@@ -120,5 +133,7 @@ int alloc_me_up_some_ion(int ionfd,
 			struct ion_allocation_data *alloc_data);
 int do_basic_ion_sanity_test(int ionfd, ion_user_handle_t handle,
 			unsigned long size);
+void compute_stats(double stats[], int num,
+		double *average, double *std_dev);
 
 #endif /* __MEMORY_PROF_H__ */
