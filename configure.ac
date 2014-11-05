@@ -90,6 +90,9 @@ ENABLE_KERNEL_TEST([iommu],[include the iommu test (default=yes)])
 # ip_accelerator
 ENABLE_KERNEL_TEST([ip_accelerator],[include the ip_accelerator test (default=yes)])
 
+# page-nom
+ENABLE_KERNEL_TEST([page-nom],[include the page-nom test (default=yes)])
+
 AC_SUBST([CFLAGS])
 AC_SUBST([CC])
 
@@ -105,5 +108,6 @@ AC_CONFIG_FILES([
 	v4l2apps/Makefile
 	watchdog/Makefile
 	ip_accelerator/Makefile
+	page-nom/Makefile
 	])
 AC_OUTPUT
