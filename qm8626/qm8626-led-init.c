@@ -27,6 +27,58 @@
 #include <cutils/properties.h>
 
 
+static unsigned int
+is_qm8626(void)
+{
+    int fd;
+    char buffer[10];
+    ssize_t n;
+    unsigned int ret = 0;
+
+    fd = open("/sys/devices/soc0/hw_platform",O_RDONLY);
+
+    if (fd >= 0) {
+        n = read(fd, buffer, (sizeof("QM8626")-1));
+
+        if(n >= 0) {
+            if(strncmp(buffer, "QM8626", (sizeof("QM8626")-1)) == 0)
+                ret = 1;
+        } else {
+            printf("Cant read /sys/devices/soc0/hw_platform\n");
+        }
+        close(fd);
+    } else {
+        printf("Cant open /sys/devices/soc0/hw_platform\n");
+    }
+    return(ret);
+}
+
+static unsigned int
+is_qm8626_subtype_1(void)
+{
+    int fd;
+    char buffer[2];
+    ssize_t n;
+    unsigned int ret = 0;
+
+    fd = open("/sys/devices/soc0/platform_subtype_id",O_RDONLY);
+
+    if (fd >= 0) {
+        n = read(fd, buffer, (sizeof("1")-1));
+        if(n >= 0) {
+            if(strncmp(buffer, "1", (sizeof("1")-1)) == 0)
+                ret = 1;
+        } else {
+            printf("Cant read /sys/devices/soc0/platform_subtype_id\n");
+        }
+        close(fd);
+    } else {
+        printf("Cant open /sys/devices/soc0/platform_subtype_id\n");
+    }
+
+    return(ret);
+}
+
 int main(int argc, char **argv)
 {
     int engineModefd, engineLoadfd, qm8626Greenfd, qm8626Redfd,tempfd;
@@ -36,11 +88,14 @@ int main(int argc, char **argv)
     unsigned int extled_2 = 0;      /* LP55231 Enable */
     unsigned int intled_1 = 0;      /* Qm8626 internal LEDS Enable */
     unsigned int lp5521_found = 0;
+    unsigned int subtype_1 = 0;
+
+    if ( is_qm8626() == 0 )
+        return(0);
 
     tempfd = open("/dev/kmsg", O_WRONLY);
     write(tempfd, "QM8626 Initialise leds...\n",27);
     close(tempfd);
-
 
     if (property_get("persist.qm8626.extleds_1.enable", value, NULL))
         if (strcmp(value, "0") == 0)
@@ -85,6 +140,36 @@ int main(int argc, char **argv)
         }
         write(qm8626Greenfd, "4", 1);
         close(qm8626Greenfd);
+    }
+
+    /* Subtype 1 uses LP5521 and has specific requirement */
+    if(is_qm8626_subtype_1()) {
+       engineModefd = open("/sys/class/leds/green/device/engine2_mode", O_WRONLY);
+
+        if (engineModefd >= 0) {
+            write(engineModefd, "load", 5);
+            close(engineModefd);
+
+            engineLoadfd = open("/sys/class/leds/green/device/engine2_load", O_WRONLY);
+            if (engineLoadfd >= 0) {
+                write(engineLoadfd, "4080600040006000A010", 21);
+                close(engineLoadfd);
+
+                engineModefd = open("/sys/class/leds/green/device/engine2_mode", O_WRONLY);
+                if (engineModefd >= 0) {
+                    write(engineModefd, "run", 4);
+                    close(engineModefd);
+                }
+                else
+                    printf("Cannot open LP5521 engine_Mode - HWID:1, for run\n");
+            }
+            else
+                printf("Cannot open LP5521 engine_load - HWID:1\n");
+        }
+        else
+            printf("Cannot open LP5521 engine_Mode, for load - HWID:1\n");
+
+        return(0);
     }
 
     /* If LP5521 is present and extled_1 is enabled we use this device to indicate
