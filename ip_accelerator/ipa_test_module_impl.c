@@ -248,7 +248,7 @@ void print_buff(void *data, size_t size)
 		":Printing buffer at address 0x%p, size = %zu:\n"
 		, data, size);
 	for (i = 0; i < num_lines; i++) {
-		strlcpy(str, "\0", sizeof(str));
+		str[0] = '\0';
 		for (j = 0; (j < bytes_in_line) &&
 			((i * bytes_in_line + j) < size); j++) {
 			snprintf(tmp, sizeof(tmp), "%02x ",
@@ -3910,7 +3910,7 @@ int configure_system_19(char **params)
 	memset(&ipa_to_usb_ep_cfg_ctrl, 0 , sizeof(struct ipa_ep_cfg_ctrl));
 	ipa_to_usb_ep_cfg_ctrl.ipa_ep_suspend = true;
 
-	res = ipa_cfg_ep_ctrl(from_ipa_devs[0]->dma_ep.clnt_hdl,
+	res = ipa_cfg_ep_ctrl(from_ipa_devs[0]->ipa_client_hdl,
 			&ipa_to_usb_ep_cfg_ctrl);
 	if (res) {
 		pr_err("end-point ctrl register configuration failed\n");
@@ -3931,7 +3931,7 @@ int configure_system_19(char **params)
 		res = -ENOMEM;
 		goto fail;
 	}
-	suspend_priv_data->clnt_hdl = from_ipa_devs[0]->dma_ep.clnt_hdl;
+	suspend_priv_data->clnt_hdl = from_ipa_devs[0]->ipa_client_hdl;
 	res = ipa_add_interrupt_handler(IPA_TX_SUSPEND_IRQ, suspend_handler,
 			(bool)defer_work, (void *)suspend_priv_data);
 	if (res) {
@@ -4173,8 +4173,8 @@ void notify_upon_exception(void *priv,
 	pr_debug("[%s:%d, %s()] was called, evt=%s(%d)"
 			, __FILE__, __LINE__,
 			__func__, (evt == IPA_RECEIVE) ?
-					"IPA_RECEIVE\0" :
-					"IPA_WRITE_DONE\0", evt);
+					"IPA_RECEIVE" :
+					"IPA_WRITE_DONE", evt);
 	if (IPA_RECEIVE != evt) {
 		pr_err("[%s:%d, %s()]unexpected value of evt == %d\n"
 				, __FILE__, __LINE__,
@@ -7068,7 +7068,7 @@ static int configure_test_scenario(
 	 * This value is arbitrary, it is used in
 	 * order to be able to cleanup
 	 */
-	ipa_test->current_configuration_idx = 57;
+	ipa_test->current_configuration_idx = GENERIC_TEST_CONFIGURATION_IDX;
 
 	pr_debug("finished scenario configuration\n");
 

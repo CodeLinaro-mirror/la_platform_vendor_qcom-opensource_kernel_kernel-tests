@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2014, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2014-2015, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -52,6 +52,7 @@
 #define FLOW_CLASS_MB_OFFSET_IPV6 (2)
 #define FLOW_CLASS_LSB_OFFSET_IPV6 (3)
 
+extern Logger g_Logger;
 
 class IpaRoutingBlockTestFixture:public TestBase
 {
@@ -68,10 +69,68 @@ public:
 		m_testSuiteName.push_back("Routing");
 	}
 
+
+	static int SetupKernelModule(void)
+	{
+		int retval;
+		struct ipa_channel_config from_ipa_channels[3];
+		struct test_ipa_ep_cfg from_ipa_cfg[3];
+		struct ipa_channel_config to_ipa_channels[1];
+		struct test_ipa_ep_cfg to_ipa_cfg[1];
+
+		struct ipa_test_config_header header = {0};
+		struct ipa_channel_config *to_ipa_array[1];
+		struct ipa_channel_config *from_ipa_array[3];
+
+		/* From ipa configurations - 3 pipes */
+		memset(&from_ipa_cfg[0], 0, sizeof(from_ipa_cfg[0]));
+		prepare_channel_struct(&from_ipa_channels[0],
+				header.from_ipa_channels_num++,
+				IPA_CLIENT_TEST2_CONS,
+				(void *)&from_ipa_cfg[0],
+				sizeof(from_ipa_cfg[0]));
+		from_ipa_array[0] = &from_ipa_channels[0];
+
+		memset(&from_ipa_cfg[1], 0, sizeof(from_ipa_cfg[1]));
+		prepare_channel_struct(&from_ipa_channels[1],
+				header.from_ipa_channels_num++,
+				IPA_CLIENT_TEST3_CONS,
+				(void *)&from_ipa_cfg[1],
+				sizeof(from_ipa_cfg[1]));
+		from_ipa_array[1] = &from_ipa_channels[1];
+
+		memset(&from_ipa_cfg[2], 0, sizeof(from_ipa_cfg[2]));
+		prepare_channel_struct(&from_ipa_channels[2],
+				header.from_ipa_channels_num++,
+				IPA_CLIENT_TEST4_CONS,
+				(void *)&from_ipa_cfg[2],
+				sizeof(from_ipa_cfg[2]));
+		from_ipa_array[2] = &from_ipa_channels[2];
+
+		/* To ipa configurations - 1 pipes */
+		memset(&to_ipa_cfg[0], 0, sizeof(to_ipa_cfg[0]));
+		prepare_channel_struct(&to_ipa_channels[0],
+				header.to_ipa_channels_num++,
+				IPA_CLIENT_TEST_PROD,
+				(void *)&to_ipa_cfg[0],
+				sizeof(to_ipa_cfg[0]));
+		to_ipa_array[0] = &to_ipa_channels[0];
+
+		prepare_header_struct(&header, from_ipa_array, to_ipa_array);
+
+		retval = GenericConfigureScenario(&header);
+
+		return retval;
+	}
+
 	bool Setup()
 	{
-		ConfigureScenario(PHASE_TWO_TEST_CONFIGURATION);
+		bool bRetVal = true;
 
+		bRetVal = SetupKernelModule();
+		if (bRetVal != true) {
+			return bRetVal;
+		}
 		m_producer.Open(INTERFACE0_TO_IPA_DATA_PATH, INTERFACE0_FROM_IPA_DATA_PATH);
 
 		m_consumer.Open(INTERFACE1_TO_IPA_DATA_PATH, INTERFACE1_FROM_IPA_DATA_PATH);
@@ -108,6 +167,7 @@ public:
 		m_consumer.Close();
 		m_consumer2.Close();
 		m_defaultConsumer.Close();
+
 		return true;
 	} /* Teardown() */
 
@@ -164,10 +224,10 @@ public:
 //		char * p = recievedBuffer;
 		size_t j;
 		for(j = 0; j < m_sendSize; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", send[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - (3*j + 1), " %02X", send[j]);
 		for(j = 0; j < receivedSize; j++)
 //			recievedBuffer += sprintf(recievedBuffer, "%02X", rxBuff1[i]);
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff1[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - (3*j + 1), " %02X", rxBuff1[j]);
 		printf("Expected Value (%zu)\n%s\n, Received Value1(%zu)\n%s\n",send_sz,SentBuffer,receivedSize,recievedBuffer);
 
 		delete[] rxBuff1;
@@ -215,24 +275,24 @@ public:
 //		char * p = recievedBuffer;
 		size_t j;
 		for(j = 0; j < m_sendSize; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - (3*j + 1), " %02X", m_sendBuffer[j]);
 		for(j = 0; j < receivedSize; j++)
 //			recievedBuffer += sprintf(recievedBuffer, "%02X", rxBuff1[i]);
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff1[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - (3*j + 1), " %02X", rxBuff1[j]);
 		printf("Expected Value1 (%zu)\n%s\n, Received Value1(%zu)\n%s\n",m_sendSize,SentBuffer,receivedSize,recievedBuffer);
 
 		for(j = 0; j < m_sendSize2; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer2[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - (3*j + 1), " %02X", m_sendBuffer2[j]);
 		for(j = 0; j < receivedSize2; j++)
 //			recievedBuffer += sprintf(recievedBuffer, "%02X", rxBuff1[i]);
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff2[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - (3*j + 1), " %02X", rxBuff2[j]);
 		printf("Expected Value2 (%zu)\n%s\n, Received Value2(%zu)\n%s\n",m_sendSize2,SentBuffer,receivedSize2,recievedBuffer);
 
 		for(j = 0; j < m_sendSize3; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer3[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - (3*j + 1), " %02X", m_sendBuffer3[j]);
 		for(j = 0; j < receivedSize3; j++)
 //			recievedBuffer += sprintf(recievedBuffer, "%02X", rxBuff1[i]);
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff3[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - (3*j + 1), " %02X", rxBuff3[j]);
 		printf("Expected Value3 (%zu)\n%s\n, Received Value3(%zu)\n%s\n",m_sendSize3,SentBuffer,receivedSize3,recievedBuffer);
 
 		delete[] rxBuff1;
@@ -260,7 +320,7 @@ public:
 
 		memset(&st_rt_tbl, 0, sizeof(st_rt_tbl));
 		memset(&flt_rule_entry, 0, sizeof(flt_rule_entry));
-		strcpy(st_rt_tbl.name, "LAN");
+		strlcpy(st_rt_tbl.name, "LAN", sizeof(st_rt_tbl.name));
 		st_rt_tbl.ip = m_IpaIPType;
 		fltTable.Init(m_IpaIPType, IPA_CLIENT_TEST_PROD, true, 1);
 		m_routing.GetRoutingTable(&st_rt_tbl);
@@ -381,7 +441,7 @@ public:
 		rt_rule->commit = 1;
 		rt_rule->num_rules = NUM_RULES;
 		rt_rule->ip = IPA_IP_v4;
-		strcpy(rt_rule->rt_tbl_name, "LAN");
+		strlcpy(rt_rule->rt_tbl_name, "LAN", sizeof(rt_rule->rt_tbl_name));
 
 		rt_rule_entry = &rt_rule->rules[0];
 		rt_rule_entry->at_rear = 0;
@@ -512,7 +572,7 @@ public:
 		rt_rule->commit = 1;
 		rt_rule->num_rules = NUM_RULES;
 		rt_rule->ip = IPA_IP_v4;
-		strcpy(rt_rule->rt_tbl_name, "LAN");
+		strlcpy(rt_rule->rt_tbl_name, "LAN", sizeof(rt_rule->rt_tbl_name));
 
 		rt_rule_entry = &rt_rule->rules[0];
 		rt_rule_entry->at_rear = 0;
@@ -643,7 +703,7 @@ public:
 		rt_rule->commit = 1;
 		rt_rule->num_rules = NUM_RULES;
 		rt_rule->ip = IPA_IP_v4;
-		strcpy(rt_rule->rt_tbl_name, "LAN");
+		strlcpy(rt_rule->rt_tbl_name, "LAN", sizeof(rt_rule->rt_tbl_name));
 
 		rt_rule_entry = &rt_rule->rules[0];
 		rt_rule_entry->at_rear = 0;
@@ -771,7 +831,7 @@ public:
 		rt_rule->commit = 1;
 		rt_rule->num_rules = NUM_RULES;
 		rt_rule->ip = IPA_IP_v4;
-		strcpy(rt_rule->rt_tbl_name, "LAN");
+		strlcpy(rt_rule->rt_tbl_name, "LAN", sizeof(rt_rule->rt_tbl_name));
 
 		rt_rule_entry = &rt_rule->rules[0];
 		rt_rule_entry->at_rear = 0;
@@ -909,7 +969,7 @@ public:
 		rt_rule->commit = 1;
 		rt_rule->num_rules = NUM_RULES;
 		rt_rule->ip = IPA_IP_v6;
-		strcpy(rt_rule->rt_tbl_name, "LAN");
+		strlcpy(rt_rule->rt_tbl_name, "LAN", sizeof(rt_rule->rt_tbl_name));
 
 		rt_rule_entry = &rt_rule->rules[0];
 		rt_rule_entry->at_rear = 0;
@@ -1056,7 +1116,7 @@ public:
 		rt_rule->commit = 1;
 		rt_rule->num_rules = NUM_RULES;
 		rt_rule->ip = IPA_IP_v6;
-		strcpy(rt_rule->rt_tbl_name, "LAN");
+		strlcpy(rt_rule->rt_tbl_name, "LAN", sizeof(rt_rule->rt_tbl_name));
 
 		rt_rule_entry = &rt_rule->rules[0];
 		rt_rule_entry->at_rear = 0;
@@ -1201,7 +1261,7 @@ public:
 		rt_rule->commit = 1;
 		rt_rule->num_rules = NUM_RULES;
 		rt_rule->ip = IPA_IP_v6;
-		strcpy(rt_rule->rt_tbl_name, "LAN");
+		strlcpy(rt_rule->rt_tbl_name, "LAN", sizeof(rt_rule->rt_tbl_name));
 
 		rt_rule_entry = &rt_rule->rules[0];
 		rt_rule_entry->at_rear = 0;
@@ -1334,7 +1394,7 @@ public:
 		rt_rule->commit = 1;
 		rt_rule->num_rules = NUM_RULES;
 		rt_rule->ip = IPA_IP_v6;
-		strcpy(rt_rule->rt_tbl_name, "LAN");
+		strlcpy(rt_rule->rt_tbl_name, "LAN", sizeof(rt_rule->rt_tbl_name));
 
 		rt_rule_entry = &rt_rule->rules[0];
 		rt_rule_entry->at_rear = 0;
@@ -1481,7 +1541,7 @@ public:
 		rt_rule->commit = 1;
 		rt_rule->num_rules = NUM_RULES;
 		rt_rule->ip = IPA_IP_v6;
-		strcpy(rt_rule->rt_tbl_name, "LAN");
+		strlcpy(rt_rule->rt_tbl_name, "LAN", sizeof(rt_rule->rt_tbl_name));
 
 		rt_rule_entry = &rt_rule->rules[0];
 		rt_rule_entry->at_rear = 0;

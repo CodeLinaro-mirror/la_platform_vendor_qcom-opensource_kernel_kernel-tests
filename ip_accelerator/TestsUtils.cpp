@@ -30,16 +30,18 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <sys/ioctl.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <time.h>
-
+#include <errno.h>
 #include "TestsUtils.h"
 #include "InterfaceAbstraction.h"
 #include "Constants.h"
 #include "Pipe.h"
 
+using namespace std;
 ///////////////////////////////////////////////////////////////////////////////
 
 extern Logger g_Logger;
@@ -198,6 +200,8 @@ static const uint8_t WLAN802_3IPv4Packet[] =
 	0xab, 0xc9, 0x00, 0x00,
 	0x00
 };
+
+static struct ipa_test_config_header *current_configuration = NULL;
 
 ///////////////////////////////////////////////////////////////////////////////
 /**
@@ -388,9 +392,9 @@ bool SendReceiveAndCompare(InterfaceAbstraction *pSink, uint8_t* pSendBuffer, si
 		memset(aRecievedBufferStr,0,3*nReceivedBuffSize+1);
 
 		for(j = 0; j < nExpectedBuffSize; j++)
-			sprintf(&aExpectedBufferStr[3*j], " %02X", pExpectedBuffer[j]);
+			snprintf(&aExpectedBufferStr[3*j], 3*nExpectedBuffSize+1 - (3*j + 1), " %02X", pExpectedBuffer[j]);
 		for(j = 0; j < nReceivedBuffSize; j++)
-			sprintf(&aRecievedBufferStr[3*j], " %02X", pRxBuff[j]);
+			snprintf(&aRecievedBufferStr[3*j], 3*nReceivedBuffSize+1 - (3*j + 1), " %02X", pRxBuff[j]);
 		LOG_MSG_INFO("\nExpected Value (%d)\n%s\n, Received Value(%d)\n%s\n",nExpectedBuffSize,aExpectedBufferStr,nReceivedBuffSize,aRecievedBufferStr);
 	}
 
@@ -414,7 +418,7 @@ bool SendReceiveAndCompare(InterfaceAbstraction *pSink, uint8_t* pSendBuffer, si
 		LOG_MSG_ERROR("More Data in Pipe!\nReceived %d bytes on %s.", nReceivedBuffSize, pSource->m_fromChannelName.c_str());
 		memset(aRecievedBufferStr,0,3*nReceivedBuffSize+1);
 		for(j = 0; j < nReceivedBuffSize; j++) {
-			sprintf(&aRecievedBufferStr[3*j], " %02X", pRxBuff[j]);
+			snprintf(&aRecievedBufferStr[3*j], 3*nReceivedBuffSize+1 - (3*j + 1), " %02X", pRxBuff[j]);
 		}
 		LOG_MSG_ERROR("\nReceived Value(%d)\n%s\n",nReceivedBuffSize,aRecievedBufferStr);
 		nReceivedBuffSize = pSource->ReceiveData(pRxBuff, 2*(nExpectedBuffSize+1)); // We cannot overflow here.
@@ -451,7 +455,7 @@ bool CreateBypassRoutingTable (RoutingDriverWrapper * pRouting,enum ipa_ip_type 
 	pRoutingRule->num_rules = 1;
 	pRoutingRule->ip = ((IPA_IP_v4 == eIP)? IPA_IP_v4 : IPA_IP_v6);
 	pRoutingRule->commit = true;
-	strcpy (pRoutingRule->rt_tbl_name, pTableName);
+	strlcpy(pRoutingRule->rt_tbl_name, pTableName, sizeof(pRoutingRule->rt_tbl_name));
 
 	pRoutingRuleEntry = &(pRoutingRule->rules[0]);
 	pRoutingRuleEntry->at_rear = 1;
@@ -472,7 +476,7 @@ bool CreateBypassRoutingTable (RoutingDriverWrapper * pRouting,enum ipa_ip_type 
 	}
 	LOG_MSG_INFO("pRoutingRuleEntry->rt_rule_hdl == 0x%x added to Table %s",pRoutingRuleEntry->rt_rule_hdl,pTableName);
 	sRoutingTable.ip = eIP;
-	strcpy(sRoutingTable.name, pTableName);
+	strlcpy(sRoutingTable.name, pTableName, sizeof(sRoutingTable.name));
 	if (!pRouting->GetRoutingTable(&sRoutingTable)) {
 		LOG_MSG_ERROR(
 				"m_routing.GetRoutingTable(&sRoutingTable=0x%p) Failed.", &sRoutingTable);
@@ -542,30 +546,30 @@ int ConfigureSystem(int testConfiguration, int fd, const char* params)
 
 	if (NULL == pSendBuffer)
 	{
-		LOG_MSG_ERROR("Failed to allocated pSendBuffer[%d]",strlen(params) + 10);
+		LOG_MSG_ERROR("Failed to allocated pSendBuffer");
 		return -1;
 	}
 
 	if(params != NULL)
-		sprintf(pSendBuffer, "%d %s", testConfiguration, params);
+		snprintf(pSendBuffer, strlen(params) + 10, "%d %s", testConfiguration, params);
 	else
-		sprintf(pSendBuffer, "%d", testConfiguration);
+		snprintf(pSendBuffer, 10, "%d", testConfiguration);
 
 	ret = write(fd, pSendBuffer, sizeof(pSendBuffer) );
 	if (ret < 0) {
-		g_Logger.AddMessage(LOG_ERROR ,"%s Write operation failed.\n", __FUNCTION__);
+		g_Logger.AddMessage(LOG_ERROR, "%s Write operation failed.\n", __FUNCTION__);
 		goto bail;
 	}
 
 	// Wait until the system is fully configured
 
 	// Convert testConfiguration to string
-	sprintf(testConfigurationStr, "%d", testConfiguration);
+	snprintf(testConfigurationStr, sizeof(testConfigurationStr), "%d", testConfiguration);
 
 	// Read the configuration index from the device node
 	ret = read(fd, str, sizeof(str));
 	if (ret < 0) {
-		g_Logger.AddMessage(LOG_ERROR ,"%s Read operation failed.\n", __FUNCTION__);
+		g_Logger.AddMessage(LOG_ERROR, "%s Read operation failed.\n", __FUNCTION__);
 		goto bail;
 	}
 
@@ -577,7 +581,7 @@ int ConfigureSystem(int testConfiguration, int fd, const char* params)
 		nanosleep(&time, NULL);
 		ret = read(fd, str, sizeof(str));
 		if (ret < 0) {
-			g_Logger.AddMessage(LOG_ERROR ,"%s Read operation failed.\n", __FUNCTION__);
+			g_Logger.AddMessage(LOG_ERROR, "%s Read operation failed.\n", __FUNCTION__);
 			goto bail;
 		}
 	}
@@ -601,14 +605,14 @@ void ConfigureScenario(int testConfiguration, const char* params)
 	// and read its current configuration.
 	fd = open(CONFIGURATION_NODE_PATH, O_RDWR);
 	if (fd < 0) {
-		g_Logger.AddMessage(LOG_ERROR ,"%s Could not open configuration device node.\n", __FUNCTION__);
+		g_Logger.AddMessage(LOG_ERROR, "%s Could not open configuration device node.\n", __FUNCTION__);
 		exit(0);
 	}
 
 	// Read the current configuration.
 	ret = read(fd, str, sizeof(str));
 	if (ret < 0) {
-		g_Logger.AddMessage(LOG_ERROR ,"%s Read operation failed.\n", __FUNCTION__);
+		g_Logger.AddMessage(LOG_ERROR, "%s Read operation failed.\n", __FUNCTION__);
 		return;
 	}
 	currentConf = atoi(str);
@@ -625,7 +629,7 @@ void ConfigureScenario(int testConfiguration, const char* params)
 		g_Logger.AddMessage(LOG_DEVELOPMENT,"%s System has other configuration (%d) - cleanup\n", __FUNCTION__, currentConf);
 		ret = ConfigureSystem(-1, fd);
 		if (ret < 0) {
-			g_Logger.AddMessage(LOG_ERROR ,"%s Configure operation failed.\n",
+			g_Logger.AddMessage(LOG_ERROR, "%s Configure operation failed.\n",
 					__FUNCTION__);
 			return;
 		}
@@ -636,7 +640,7 @@ void ConfigureScenario(int testConfiguration, const char* params)
 
 	ret = ConfigureSystem(testConfiguration, fd, params);
 	if (ret < 0) {
-		g_Logger.AddMessage(LOG_ERROR ,"%s configure operation failed.\n",
+		g_Logger.AddMessage(LOG_ERROR, "%s configure operation failed.\n",
 				__FUNCTION__);
 		return;
 	}
@@ -646,11 +650,305 @@ void ConfigureScenario(int testConfiguration, const char* params)
 	close(fd);
 }//func
 
+void clean_old_stashed_config()
+{
+	if (current_configuration == NULL)
+		return;
+
+	for (int i = 0 ; i < current_configuration->from_ipa_channels_num ; i++) {
+		delete((struct test_ipa_ep_cfg*)
+				current_configuration->from_ipa_channel_config[i]->cfg);
+		delete((struct test_ipa_ep_cfg*)
+				current_configuration->from_ipa_channel_config[i]);
+	}
+
+	for (int i = 0 ; i < current_configuration->to_ipa_channels_num ; i++) {
+		delete((struct test_ipa_ep_cfg*)
+				current_configuration->to_ipa_channel_config[i]->cfg);
+		delete((struct test_ipa_ep_cfg*)
+				current_configuration->to_ipa_channel_config[i]);
+	}
+	delete(current_configuration);
+	current_configuration = NULL;
+}
+
+void stash_new_configuration(struct ipa_test_config_header *header)
+{
+	clean_old_stashed_config();
+
+        /*
+	 * We will start by shallow copying each level, and afterwards,
+	 * override the pointers
+	 */
+	try {
+		current_configuration = new ipa_test_config_header();
+		*current_configuration = *header;
+
+		current_configuration->from_ipa_channel_config =
+			new ipa_channel_config*[header->from_ipa_channels_num]();
+
+		current_configuration->to_ipa_channel_config =
+			new ipa_channel_config*[header->to_ipa_channels_num]();
+
+		for (int i = 0 ; i < current_configuration->from_ipa_channels_num ; i++) {
+			current_configuration->from_ipa_channel_config[i] =
+				new ipa_channel_config;
+			*current_configuration->from_ipa_channel_config[i] =
+				*header->from_ipa_channel_config[i];
+			current_configuration->from_ipa_channel_config[i]->cfg =
+				new test_ipa_ep_cfg();
+			memcpy(current_configuration->from_ipa_channel_config[i]->cfg,
+				header->from_ipa_channel_config[i]->cfg,
+				header->from_ipa_channel_config[i]->config_size);
+		}
+
+		for (int i = 0 ; i < current_configuration->to_ipa_channels_num ; i++) {
+			current_configuration->to_ipa_channel_config[i] =
+				new ipa_channel_config;
+			*current_configuration->to_ipa_channel_config[i] =
+				*header->to_ipa_channel_config[i];
+			current_configuration->to_ipa_channel_config[i]->cfg = new test_ipa_ep_cfg();
+			memcpy(current_configuration->to_ipa_channel_config[i]->cfg,
+				header->to_ipa_channel_config[i]->cfg,
+				header->to_ipa_channel_config[i]->config_size);
+		}
+	} catch (exception& e) {
+		g_Logger.AddMessage(LOG_ERROR ,"Exception in %s(), %s\n",
+				__FUNCTION__,
+				e.what());
+	}
+}
+
+bool is_prev_configuration_generic()
+{
+	int fd;
+	char str[10] = {0};
+	int retval;
+	int current_conf_num;
+
+	fd = open(CONFIGURATION_NODE_PATH, O_RDWR);
+	if (fd < 0) {
+		g_Logger.AddMessage(LOG_ERROR ,"%s Could not open configuration device node.\n", __FUNCTION__);
+		exit(0);
+	}
+
+	retval = read(fd, str, sizeof(str));
+	if (retval < 0) {
+		g_Logger.AddMessage(LOG_ERROR ,"%s Read operation failed.\n", __FUNCTION__);
+		return true;
+	}
+	current_conf_num = atoi(str);
+
+	if (current_conf_num == GENERIC_TEST_CONFIGURATION_IDX)
+		return true;
+
+	return false;
+}
+
+
+static bool is_reconfigure_required(struct ipa_test_config_header *header)
+{
+	// Is reconfiguration not required flag (current conf is cool)
+	bool flag = true;
+
+	if (is_prev_configuration_generic() == false) {
+		g_Logger.AddMessage(LOG_DEVELOPMENT ,
+			"prev configuration didn't use generic configuration\n");
+		return true;
+	}
+
+	if (current_configuration == NULL) {
+		g_Logger.AddMessage(LOG_DEVELOPMENT ,
+			"no prev generic configuration found in the test app data-base\n");
+		return true;
+	}
+
+	flag &= (header->from_ipa_channels_num ==
+			current_configuration->from_ipa_channels_num);
+	flag &= (header->to_ipa_channels_num ==
+			current_configuration->to_ipa_channels_num);
+
+	if (flag == false) {
+		g_Logger.AddMessage(LOG_DEVELOPMENT ,
+			"not same number of pipes\n");
+		return true;
+	}
+
+	for (int i = 0 ; i < header->from_ipa_channels_num ; i++) {
+		flag &= (header->from_ipa_channel_config[i]->client ==
+				current_configuration->from_ipa_channel_config[i]->client);
+		flag &= (header->from_ipa_channel_config[i]->index ==
+				current_configuration->from_ipa_channel_config[i]->index);
+		flag &= !memcmp(header->from_ipa_channel_config[i]->cfg,
+				current_configuration->from_ipa_channel_config[i]->cfg,
+				header->from_ipa_channel_config[i]->config_size);
+	}
+
+	if (flag == false) {
+		g_Logger.AddMessage(LOG_DEVELOPMENT ,
+			"\"from\" endpoint configuration is different from prev\n");
+		return true;
+	}
+
+	for (int i = 0 ; i < header->to_ipa_channels_num ; i++) {
+		flag &= (header->to_ipa_channel_config[i]->client ==
+				current_configuration->to_ipa_channel_config[i]->client);
+		flag &= (header->to_ipa_channel_config[i]->index ==
+				current_configuration->to_ipa_channel_config[i]->index);
+		flag &= !memcmp(header->to_ipa_channel_config[i]->cfg,
+				current_configuration->to_ipa_channel_config[i]->cfg,
+				header->to_ipa_channel_config[i]->config_size);
+	}
+
+	if (flag == false) {
+		g_Logger.AddMessage(LOG_DEVELOPMENT ,
+			"\"to\" endpoint configuration is different from prev\n");
+		return true;
+	}
+
+	return false;
+}
+
+int GenericConfigureScenario(struct ipa_test_config_header *header)
+{
+	int fd;
+	int retval;
+
+	if (is_reconfigure_required(header) == false) {
+		g_Logger.AddMessage(LOG_DEVELOPMENT ,
+			"No need to reconfigure, we are all good :)\n");
+		return true;
+	} else {
+		g_Logger.AddMessage(LOG_DEVELOPMENT ,
+			"Need to run configuration again\n");
+	}
+	g_Logger.AddMessage(LOG_DEVELOPMENT, "configuration has started, parameters:\n");
+	g_Logger.AddMessage(LOG_DEVELOPMENT, "header->head_marker=0x%x\n", header->head_marker);
+	g_Logger.AddMessage(LOG_DEVELOPMENT, "header->from_ipa_channels_num=%d\n", header->from_ipa_channels_num);
+	g_Logger.AddMessage(LOG_DEVELOPMENT, "header->to_ipa_channels_num=%d\n", header->to_ipa_channels_num);
+	g_Logger.AddMessage(LOG_DEVELOPMENT, "header->tail_marker=0x%x\n", header->tail_marker);
+
+	for (int i = 0 ; i < header->from_ipa_channels_num ; i++) {
+		g_Logger.AddMessage(LOG_DEVELOPMENT,
+				"header->from_ipa_channel_config[%d]->head_marker=0x%x\n", i,
+				header->from_ipa_channel_config[i]->head_marker);
+		g_Logger.AddMessage(LOG_DEVELOPMENT,
+				"header->from_ipa_channel_config[%d]->index=%d\n", i,
+				header->from_ipa_channel_config[i]->index);
+		g_Logger.AddMessage(LOG_DEVELOPMENT,
+				"header->from_ipa_channel_config[%d]->client=%d\n", i,
+				header->from_ipa_channel_config[i]->client);
+		g_Logger.AddMessage(LOG_DEVELOPMENT,
+				"header->from_ipa_channel_config[%d]->config_size=%d\n", i,
+				header->from_ipa_channel_config[i]->config_size);
+	}
+
+	for (int i = 0 ; i < header->to_ipa_channels_num ; i++) {
+		g_Logger.AddMessage(LOG_DEVELOPMENT,
+			"header->to_ipa_channel_config[%d]->head_marker=0x%x\n", i,
+			header->to_ipa_channel_config[i]->head_marker);
+		g_Logger.AddMessage(LOG_DEVELOPMENT,
+			"header->to_ipa_channel_config[%d]->index=%d\n", i,
+			header->to_ipa_channel_config[i]->index);
+		g_Logger.AddMessage(LOG_DEVELOPMENT,
+			"header->to_ipa_channel_config[%d]->client=%d\n", i,
+			header->to_ipa_channel_config[i]->client);
+		g_Logger.AddMessage(LOG_DEVELOPMENT,
+			"header->to_ipa_channel_config[%d]->config_size=%d\n", i,
+			header->to_ipa_channel_config[i]->config_size);
+	}
+
+	fd = open(CONFIGURATION_NODE_PATH,  O_RDWR);
+	if (fd == -1) {
+		g_Logger.AddMessage(LOG_ERROR,
+				"%s - open %s failed (fd=%d,errno=%s)\n",
+				__FUNCTION__, CONFIGURATION_NODE_PATH, fd, strerror(errno));
+		return false;
+	}
+
+	retval = ioctl(fd, IPA_TEST_IOC_CONFIGURE, header);
+	if (retval) {
+		g_Logger.AddMessage(LOG_ERROR, "fail to configure the system (%d)\n", retval);
+		close(fd);
+		return false;
+	} else {
+		g_Logger.AddMessage(LOG_DEVELOPMENT, "system was successfully configured\n");
+	}
+
+	retval = close(fd);
+	if (retval) {
+		g_Logger.AddMessage(LOG_ERROR,
+				"%s - fail to close the fd (path=%s,retval=%d,fd=%d,errno=%s)\n",
+				__FUNCTION__, CONFIGURATION_NODE_PATH, retval, fd, strerror(errno));
+		return false;
+	}
+
+	g_Logger.AddMessage(LOG_DEVELOPMENT ,"stashing new configuration\n");
+
+	stash_new_configuration(header);
+
+	return true;
+}
+
+int GenericConfigureScenarioDestory(void)
+{
+	int fd;
+	int retval;
+
+	g_Logger.AddMessage(LOG_DEVELOPMENT, "cleanup started\n");
+
+	fd = open(CONFIGURATION_NODE_PATH,  O_RDWR);
+	if (fd == -1) {
+		g_Logger.AddMessage(LOG_ERROR,
+			"%s - open %s failed (retval=%d,fd=%d,errno=%s)\n",
+			__FUNCTION__, CONFIGURATION_NODE_PATH, fd, strerror(errno));
+		return false;
+	}
+
+	retval = ioctl(fd, IPA_TEST_IOC_CLEAN);
+	if (retval)
+		g_Logger.AddMessage(LOG_ERROR, "fail to clean the system (%d)\n", retval);
+	else
+		g_Logger.AddMessage(LOG_DEVELOPMENT, "system was successfully cleaned\n");
+
+	retval = close(fd);
+	if (retval) {
+		g_Logger.AddMessage(LOG_ERROR, "fail to close the fd - %d\n", retval);
+		return false;
+	}
+
+	return true;
+}
+
+void prepare_channel_struct(struct ipa_channel_config *channel,
+		int index,
+		enum ipa_client_type client,
+		void *cfg,
+		size_t config_size)
+{
+	channel->head_marker = IPA_TEST_CHANNEL_CONFIG_MARKER;
+	channel->index = index;
+	channel->client = client;
+	channel->cfg = (char*)cfg;
+	channel->config_size = config_size;
+	channel->tail_marker = IPA_TEST_CHANNEL_CONFIG_MARKER;
+}
+
+void prepare_header_struct(struct ipa_test_config_header *header,
+		struct ipa_channel_config **from,
+		struct ipa_channel_config **to)
+{
+	header->head_marker = IPA_TEST_CONFIG_MARKER;
+	header->from_ipa_channel_config = from;
+	header->to_ipa_channel_config = to;
+	header->tail_marker = IPA_TEST_CONFIG_MARKER;
+}
+
 bool CompareResultVsGolden(Byte *goldenBuffer,   unsigned int goldenSize,
 			   Byte *receivedBuffer, unsigned int receivedSize)
 {
 	if (receivedSize != goldenSize) {
-		g_Logger.AddMessage(LOG_VERBOSE , "%s File sizes are different.\n", __FUNCTION__);
+		g_Logger.AddMessage(LOG_VERBOSE,  "%s File sizes are different.\n", __FUNCTION__);
 		return false;
 	}
 	return !memcmp((void*)receivedBuffer, (void*)goldenBuffer, goldenSize);
@@ -665,7 +963,7 @@ Byte *LoadFileToMemory(const string &name, unsigned int *sizeLoaded)
 	// Open file
 	file = fopen(name.c_str(), "rb");
 	if (!file) {
-		g_Logger.AddMessage(LOG_ERROR , "Unable to open file %s\n", name.c_str());
+		g_Logger.AddMessage(LOG_ERROR,  "Unable to open file %s\n", name.c_str());
 		return NULL;
 	}
 
@@ -701,11 +999,11 @@ void print_buff(void *data, size_t size)
 
 	printf("Printing buffer at address 0x%p, size = %zu: \n", data, size);
 	for (i = 0 ; i < num_lines; i++) {
-		strncpy(str, "\0", sizeof(str));
+		str[0] = '\0';
 		for (j = 0; (j < bytes_in_line) && ((i * bytes_in_line + j) < size); j++) {
 			snprintf(tmp, sizeof(tmp), "%02x ",
 				 ((unsigned char*)data)[i * bytes_in_line + j]);
-			strncat(str, tmp, sizeof(str) - strlen(str) - 1);
+			strlcpy(str + strlen(str), tmp, sizeof(str) - strlen(str));
 		}
 		printf("%s\n", str);
 	}
@@ -1077,6 +1375,11 @@ bool RNDISAggregationHelper::CompareIPvsRNDISPacket(
 	// Create Ethernet packet from the IP packet and compare it to RNDIS payload
 	size_t EtherPacketSize = ipPacketSize + sizeof(struct ethhdr);
 	Byte* pEtherPacket = (Byte *) malloc(EtherPacketSize);
+	if (pEtherPacket == NULL) {
+		LOG_MSG_ERROR("Memory allocation failure.\n");
+		return false;
+	}
+
 	memcpy(pEtherPacket, Eth2Helper::m_ETH2_IP4_HDR, sizeof(struct ethhdr));
 	memcpy(pEtherPacket + sizeof(struct ethhdr), pIPPacket, ipPacketSize);
 
@@ -1173,3 +1476,13 @@ bool RNDISAggregationHelper::ComparePackets(
 
 	return res;
 }
+
+#if !defined(MSM_IPA_TESTS) && !defined(USE_GLIB)
+size_t strlcpy(char * dst, const char * src, size_t size){
+	if (size < 1)
+		return 0;
+	strncpy(dst, src, size - 1);
+	dst[size-1] = 0;
+	return strlen(dst);
+}
+#endif

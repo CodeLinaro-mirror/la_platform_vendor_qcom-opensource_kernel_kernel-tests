@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2014, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2014-2015, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -60,6 +60,7 @@
 #define IPV6_FRAGMENT_FLAGS_OFFSET (42)
 #define IPV6_FRAGMENT_NEXT_HDR_OFFSET (40)
 
+extern Logger g_Logger;
 
 class IpaFilteringBlockTestFixture : public TestBase
 {
@@ -78,9 +79,65 @@ public:
 		m_testSuiteName.push_back("Filtering");
 	}
 
+	static int SetupKernelModule(void)
+	{
+		int retval;
+		struct ipa_channel_config from_ipa_channels[3];
+		struct test_ipa_ep_cfg from_ipa_cfg[3];
+		struct ipa_channel_config to_ipa_channels[1];
+		struct test_ipa_ep_cfg to_ipa_cfg[1];
+
+		struct ipa_test_config_header header = {0};
+		struct ipa_channel_config *to_ipa_array[1];
+		struct ipa_channel_config *from_ipa_array[3];
+
+		/* From ipa configurations - 3 pipes */
+		memset(&from_ipa_cfg[0], 0, sizeof(from_ipa_cfg[0]));
+		prepare_channel_struct(&from_ipa_channels[0],
+				header.from_ipa_channels_num++,
+				IPA_CLIENT_TEST2_CONS,
+				(void *)&from_ipa_cfg[0],
+				sizeof(from_ipa_cfg[0]));
+		from_ipa_array[0] = &from_ipa_channels[0];
+
+		memset(&from_ipa_cfg[1], 0, sizeof(from_ipa_cfg[1]));
+		prepare_channel_struct(&from_ipa_channels[1],
+				header.from_ipa_channels_num++,
+				IPA_CLIENT_TEST3_CONS,
+				(void *)&from_ipa_cfg[1],
+				sizeof(from_ipa_cfg[1]));
+		from_ipa_array[1] = &from_ipa_channels[1];
+
+		memset(&from_ipa_cfg[2], 0, sizeof(from_ipa_cfg[2]));
+		prepare_channel_struct(&from_ipa_channels[2],
+				header.from_ipa_channels_num++,
+				IPA_CLIENT_TEST4_CONS,
+				(void *)&from_ipa_cfg[2],
+				sizeof(from_ipa_cfg[2]));
+		from_ipa_array[2] = &from_ipa_channels[2];
+
+		/* To ipa configurations - 1 pipes */
+		memset(&to_ipa_cfg[0], 0, sizeof(to_ipa_cfg[0]));
+		prepare_channel_struct(&to_ipa_channels[0],
+				header.to_ipa_channels_num++,
+				IPA_CLIENT_TEST_PROD,
+				(void *)&to_ipa_cfg[0],
+				sizeof(to_ipa_cfg[0]));
+		to_ipa_array[0] = &to_ipa_channels[0];
+
+		prepare_header_struct(&header, from_ipa_array, to_ipa_array);
+
+		retval = GenericConfigureScenario(&header);
+
+		return retval;
+	}
+
 	bool Setup()
 	{
-		ConfigureScenario(PHASE_TWO_TEST_CONFIGURATION);
+		bool bRetVal = true;
+
+		if (SetupKernelModule() != true)
+			return bRetVal;
 
 		m_producer.Open(INTERFACE0_TO_IPA_DATA_PATH, INTERFACE0_FROM_IPA_DATA_PATH);
 
@@ -169,10 +226,10 @@ public:
 //		char * p = recievedBuffer;
 		size_t j;
 		for(j = 0; j < m_sendSize; j++)
-			sprintf(&SentBuffer[3*j], " %02X", send[j]);
+			snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - (3*j + 1), " %02X", send[j]);
 		for(j = 0; j < receivedSize; j++)
 //			recievedBuffer += sprintf(recievedBuffer, "%02X", rxBuff1[i]);
-			sprintf(&recievedBuffer[3*j], " %02X", rxBuff1[j]);
+			snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - (3*j + 1), " %02X", rxBuff1[j]);
 		printf("Expected Value (%zu)\n%s\n, Received Value1(%zu)\n%s\n",send_sz,SentBuffer,receivedSize,recievedBuffer);
 
 		delete[] rxBuff1;
@@ -222,24 +279,24 @@ public:
 //		char * p = recievedBuffer;
 		size_t j;
 		for(j = 0; j < m_sendSize; j++)
-			sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer[j]);
+			snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - (3*j + 1), " %02X", m_sendBuffer[j]);
 		for(j = 0; j < receivedSize; j++)
 //			recievedBuffer += sprintf(recievedBuffer, "%02X", rxBuff1[i]);
-			sprintf(&recievedBuffer[3*j], " %02X", rxBuff1[j]);
+			snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - (3*j + 1), " %02X", rxBuff1[j]);
 		printf("Expected Value1 (%zu)\n%s\n, Received Value1(%zu)\n%s\n",m_sendSize,SentBuffer,receivedSize,recievedBuffer);
 
 		for(j = 0; j < m_sendSize2; j++)
-			sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer2[j]);
+			snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - (3*j + 1), " %02X", m_sendBuffer2[j]);
 		for(j = 0; j < receivedSize2; j++)
 //			recievedBuffer += sprintf(recievedBuffer, "%02X", rxBuff1[i]);
-			sprintf(&recievedBuffer[3*j], " %02X", rxBuff2[j]);
+			snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - (3*j + 1), " %02X", rxBuff2[j]);
 		printf("Expected Value2 (%zu)\n%s\n, Received Value2(%zu)\n%s\n",m_sendSize2,SentBuffer,receivedSize2,recievedBuffer);
 
 		for(j = 0; j < m_sendSize3; j++)
-			sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer3[j]);
+			snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - (3*j + 1), " %02X", m_sendBuffer3[j]);
 		for(j = 0; j < receivedSize3; j++)
 //			recievedBuffer += sprintf(recievedBuffer, "%02X", rxBuff1[i]);
-			sprintf(&recievedBuffer[3*j], " %02X", rxBuff3[j]);
+			snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - (3*j + 1), " %02X", rxBuff3[j]);
 		printf("Expected Value3 (%zu)\n%s\n, Received Value3(%zu)\n%s\n",m_sendSize3,SentBuffer,receivedSize3,recievedBuffer);
 
 		isSuccess &= CompareResultVsGolden(m_sendBuffer2, m_sendSize2, rxBuff2, receivedSize2);
@@ -293,7 +350,7 @@ public:
 		rt_rule0->num_rules = 1;
 		rt_rule0->ip = IPA_IP_v4;
 		rt_rule0->commit = true;
-		strcpy (rt_rule0->rt_tbl_name, bypass0);
+		strlcpy(rt_rule0->rt_tbl_name, bypass0, sizeof(rt_rule0->rt_tbl_name));
 
 		rt_rule_entry = &rt_rule0->rules[0];
 		rt_rule_entry->at_rear = 0;
@@ -315,7 +372,7 @@ public:
 		rt_rule1->num_rules = 1;
 		rt_rule1->ip = IPA_IP_v4;
 		rt_rule1->commit = true;
-		strcpy (rt_rule1->rt_tbl_name, bypass1);
+		strlcpy(rt_rule1->rt_tbl_name, bypass1, sizeof(rt_rule1->rt_tbl_name));
 		rt_rule_entry = &rt_rule1->rules[0];
 		rt_rule_entry->at_rear = 0;
 		rt_rule_entry->rule.dst = IPA_CLIENT_TEST3_CONS;
@@ -336,7 +393,7 @@ public:
 		rt_rule2->num_rules = 1;
 		rt_rule2->ip = IPA_IP_v4;
 		rt_rule2->commit = true;
-		strcpy (rt_rule2->rt_tbl_name, bypass2);
+		strlcpy(rt_rule2->rt_tbl_name, bypass2, sizeof(rt_rule2->rt_tbl_name));
 		rt_rule_entry = &rt_rule2->rules[0];
 		rt_rule_entry->at_rear = 0;
 		rt_rule_entry->rule.dst = IPA_CLIENT_TEST4_CONS;
@@ -402,7 +459,7 @@ public:
 		rt_rule0->num_rules = 1;
 		rt_rule0->ip = IPA_IP_v6;
 		rt_rule0->commit = true;
-		strcpy (rt_rule0->rt_tbl_name, bypass0);
+		strlcpy(rt_rule0->rt_tbl_name, bypass0, sizeof(rt_rule0->rt_tbl_name));
 
 		rt_rule_entry = &rt_rule0->rules[0];
 		rt_rule_entry->at_rear = 0;
@@ -430,7 +487,7 @@ public:
 		rt_rule1->num_rules = 1;
 		rt_rule1->ip = IPA_IP_v6;
 		rt_rule1->commit = true;
-		strcpy (rt_rule1->rt_tbl_name, bypass1);
+		strlcpy(rt_rule1->rt_tbl_name, bypass1, sizeof(rt_rule1->rt_tbl_name));
 		rt_rule_entry = &rt_rule1->rules[0];
 		rt_rule_entry->at_rear = 0;
 		rt_rule_entry->rule.dst = IPA_CLIENT_TEST3_CONS;
@@ -457,7 +514,7 @@ public:
 		rt_rule2->num_rules = 1;
 		rt_rule2->ip = IPA_IP_v6;
 		rt_rule2->commit = true;
-		strcpy (rt_rule2->rt_tbl_name, bypass2);
+		strlcpy(rt_rule2->rt_tbl_name, bypass2, sizeof(rt_rule2->rt_tbl_name));
 		rt_rule_entry = &rt_rule2->rules[0];
 		rt_rule_entry->at_rear = 0;
 		rt_rule_entry->rule.dst = IPA_CLIENT_TEST4_CONS;
@@ -623,14 +680,14 @@ public:
 		}
 
 		routing_table0.ip = IPA_IP_v4;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v4;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -638,7 +695,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v4;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -773,14 +830,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v4;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v4;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -788,7 +845,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v4;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -921,14 +978,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v4;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v4;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -936,7 +993,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v4;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -1064,14 +1121,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v4;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v4;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -1079,7 +1136,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v4;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -1231,14 +1288,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v4;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v4;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -1246,7 +1303,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v4;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -1369,14 +1426,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v4;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v4;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -1384,7 +1441,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v4;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -1528,14 +1585,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v4;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v4;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -1543,7 +1600,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v4;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -1685,14 +1742,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v4;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v4;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -1700,7 +1757,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v4;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -1837,14 +1894,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v4;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v4;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -1852,7 +1909,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v4;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -2006,14 +2063,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v4;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name,bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v4;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -2021,7 +2078,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v4;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -2147,14 +2204,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v4;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v4;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -2162,7 +2219,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v4;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -2297,14 +2354,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v4;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v4;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -2312,7 +2369,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v4;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -2445,14 +2502,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v4;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v4;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -2460,7 +2517,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v4;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -2589,14 +2646,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v4;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v4;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -2604,7 +2661,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v4;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -2756,14 +2813,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v4;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v4;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -2771,7 +2828,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v4;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -2894,14 +2951,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v4;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v4;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -2909,7 +2966,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v4;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -3052,14 +3109,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v4;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v4;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -3067,7 +3124,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v4;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -3209,14 +3266,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v4;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v4;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -3224,7 +3281,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v4;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -3361,14 +3418,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v4;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v4;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -3376,7 +3433,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v4;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -3530,14 +3587,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v4;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v4;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -3545,7 +3602,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v4;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -3669,14 +3726,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v4;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v4;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -3684,7 +3741,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v4;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -3795,24 +3852,24 @@ public:
 //		char * p = recievedBuffer;
 		size_t j;
 		for(j = 0; j < m_sendSize; j++)
-			sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer[j]);
+			snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - (3*j + 1), " %02X", m_sendBuffer[j]);
 		for(j = 0; j < receivedSize; j++)
 //			recievedBuffer += sprintf(recievedBuffer, "%02X", rxBuff1[i]);
-			sprintf(&recievedBuffer[3*j], " %02X", rxBuff1[j]);
+			snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - (3*j + 1), " %02X", rxBuff1[j]);
 		printf("Expected Value1 (%zu)\n%s\n, Received Value1(%zu)\n%s\n",m_sendSize,SentBuffer,receivedSize,recievedBuffer);
 
 		for(j = 0; j < m_sendSize2; j++)
-			sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer2[j]);
+			snprintf(&SentBuffer[3*j], sizeof(SentBuffer) -(3*j + 1), " %02X", m_sendBuffer2[j]);
 		for(j = 0; j < receivedSize2; j++)
 //			recievedBuffer += sprintf(recievedBuffer, "%02X", rxBuff1[i]);
-			sprintf(&recievedBuffer[3*j], " %02X", rxBuff2[j]);
+			snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - (3*j + 1), " %02X", rxBuff2[j]);
 		printf("Expected Value2 (%zu)\n%s\n, Received Value2(%zu)\n%s\n",m_sendSize2,SentBuffer,receivedSize2,recievedBuffer);
 
 		for(j = 0; j < m_sendSize3; j++)
-			sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer3[j]);
+			snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - (3*j + 1), " %02X", m_sendBuffer3[j]);
 		for(j = 0; j < receivedSize3; j++)
 //			recievedBuffer += sprintf(recievedBuffer, "%02X", rxBuff1[i]);
-			sprintf(&recievedBuffer[3*j], " %02X", rxBuff3[j]);
+			snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - (3*j + 1), " %02X", rxBuff3[j]);
 		printf("Expected Value3 (%zu)\n%s\n, Received Value3(%zu)\n%s\n",m_sendSize3,SentBuffer,receivedSize3,recievedBuffer);
 
 		isSuccess &= CompareResultVsGolden(m_sendBuffer2, m_sendSize2, rxBuff2, receivedSize2);
@@ -3864,14 +3921,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v6;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v6;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -3879,7 +3936,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v6;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -4014,14 +4071,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v6;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v6;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -4029,7 +4086,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v6;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -4165,14 +4222,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v6;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v6;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -4180,7 +4237,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v6;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -4307,14 +4364,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v6;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v6;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -4322,7 +4379,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v6;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
@@ -4439,24 +4496,24 @@ public:
 //		char * p = recievedBuffer;
 		size_t j;
 		for(j = 0; j < m_sendSize; j++)
-			sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer[j]);
+			snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - (3*j + 1), " %02X", m_sendBuffer[j]);
 		for(j = 0; j < receivedSize; j++)
 //			recievedBuffer += sprintf(recievedBuffer, "%02X", rxBuff1[i]);
-			sprintf(&recievedBuffer[3*j], " %02X", rxBuff1[j]);
+			snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - (3*j + 1), " %02X", rxBuff1[j]);
 		printf("Expected Value1 (%zu)\n%s\n, Received Value1(%zu)\n%s\n",m_sendSize,SentBuffer,receivedSize,recievedBuffer);
 
 		for(j = 0; j < m_sendSize2; j++)
-			sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer2[j]);
+			snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - (3*j + 1), " %02X", m_sendBuffer2[j]);
 		for(j = 0; j < receivedSize2; j++)
 //			recievedBuffer += sprintf(recievedBuffer, "%02X", rxBuff1[i]);
-			sprintf(&recievedBuffer[3*j], " %02X", rxBuff2[j]);
+			snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - (3*j + 1), " %02X", rxBuff2[j]);
 		printf("Expected Value2 (%zu)\n%s\n, Received Value2(%zu)\n%s\n",m_sendSize2,SentBuffer,receivedSize2,recievedBuffer);
 
 		for(j = 0; j < m_sendSize3; j++)
-			sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer3[j]);
+			snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - (3*j + 1), " %02X", m_sendBuffer3[j]);
 		for(j = 0; j < receivedSize3; j++)
 //			recievedBuffer += sprintf(recievedBuffer, "%02X", rxBuff1[i]);
-			sprintf(&recievedBuffer[3*j], " %02X", rxBuff3[j]);
+			snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - (3*j + 1), " %02X", rxBuff3[j]);
 		printf("Expected Value3 (%zu)\n%s\n, Received Value3(%zu)\n%s\n",m_sendSize3,SentBuffer,receivedSize3,recievedBuffer);
 
 		isSuccess &= CompareResultVsGolden(m_sendBuffer2, m_sendSize2, rxBuff2, receivedSize2);
@@ -4509,14 +4566,14 @@ public:
 
 		printf("CreateThreeBypassRoutingTables completed successfully\n");
 		routing_table0.ip = IPA_IP_v6;
-		strcpy (routing_table0.name,bypass0);
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
 		if (!m_routing.GetRoutingTable(&routing_table0))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n",&routing_table0);
 			return false;
 		}
 		routing_table1.ip = IPA_IP_v6;
-		strcpy (routing_table1.name,bypass1);
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
 		if (!m_routing.GetRoutingTable(&routing_table1))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n",&routing_table1);
@@ -4524,7 +4581,7 @@ public:
 		}
 
 		routing_table2.ip = IPA_IP_v6;
-		strcpy (routing_table2.name,bypass2);
+		strlcpy(routing_table2.name, bypass2, sizeof(routing_table2.name));
 		if (!m_routing.GetRoutingTable(&routing_table2))
 		{
 			printf("m_routing.GetRoutingTable(&routing_table2=0x%p) Failed.\n",&routing_table2);
