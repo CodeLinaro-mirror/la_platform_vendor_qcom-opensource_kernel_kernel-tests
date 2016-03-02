@@ -1,7 +1,6 @@
 ifneq (,$(filter $(QCOM_BOARD_PLATFORMS),$(TARGET_BOARD_PLATFORM)))
 ifneq (,$(filter arm aarch64 arm64, $(TARGET_ARCH)))
 
-DLKM_DIR := device/qcom/common/dlkm
 LOCAL_PATH := $(call my-dir)
 
 include $(CLEAR_VARS)

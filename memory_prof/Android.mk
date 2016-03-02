@@ -2,9 +2,6 @@ ifneq (,$(filter $(QCOM_BOARD_PLATFORMS),$(TARGET_BOARD_PLATFORM)))
 ifneq (,$(filter arm aarch64 arm64, $(TARGET_ARCH)))
 LOCAL_PATH := $(call my-dir)
 
-# the dlkm
-DLKM_DIR   := device/qcom/common/dlkm
-
 include $(CLEAR_VARS)
 LOCAL_MODULE      := the_memory_prof_module.ko
 LOCAL_MODULE_TAGS := debug

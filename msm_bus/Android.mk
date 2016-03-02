@@ -10,7 +10,6 @@ BOARD_PLATFORM_LIST += plutonium
 
 ifneq (,$(filter  $(BOARD_PLATFORM_LIST),$(TARGET_BOARD_PLATFORM)))
 
-DLKM_DIR   := device/qcom/common/dlkm
 LOCAL_PATH := $(call my-dir)
 
 include $(CLEAR_VARS)

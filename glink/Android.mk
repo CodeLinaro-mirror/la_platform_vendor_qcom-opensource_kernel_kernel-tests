@@ -4,9 +4,6 @@ ifneq ($(wildcard kernel/include/soc/qcom/glink.h),)
 ifneq ($(wildcard kernel/include/soc/qcom/tracer_pkt.h),)
 LOCAL_PATH := $(call my-dir)
 
-# the dlkm
-DLKM_DIR   := device/qcom/common/dlkm
-
 include $(CLEAR_VARS)
 LOCAL_MODULE      := glink_test.ko
 LOCAL_MODULE_TAGS := debug

@@ -4,9 +4,6 @@ ifneq (,$(filter arm arm64 aarch64, $(TARGET_ARCH)))
 LOCAL_PATH := $(call my-dir)
 commonSources :=
 
-# the dlkm
-DLKM_DIR   := device/qcom/common/dlkm
-
 include $(CLEAR_VARS)
 LOCAL_SRC_FILES += ldrex_test_module.c
 LOCAL_MODULE      := ldrex_test_module.ko

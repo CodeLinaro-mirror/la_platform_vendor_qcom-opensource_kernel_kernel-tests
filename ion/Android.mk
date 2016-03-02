@@ -5,9 +5,6 @@ ifneq ($(call is-board-platform,msm8992),true)
 LOCAL_PATH := $(call my-dir)
 commonSources :=
 
-# the dlkm
-DLKM_DIR   := device/qcom/common/dlkm
-
 include $(CLEAR_VARS)
 LOCAL_SRC_FILES += msm_ion_test_module.c compat_msm_ion_test_module.c
 LOCAL_MODULE      := msm_ion_test_mod.ko

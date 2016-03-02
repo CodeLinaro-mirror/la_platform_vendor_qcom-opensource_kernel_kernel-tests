@@ -5,7 +5,6 @@ LOCAL_PATH := $(call my-dir)
 
 # the dlkm
 include $(CLEAR_VARS)
-DLKM_DIR		:= device/qcom/common/dlkm
 LOCAL_MODULE		:= msm_watchdog_test_module.ko
 LOCAL_MODULE_TAGS	:= debug
 include $(DLKM_DIR)/AndroidKernelModule.mk
