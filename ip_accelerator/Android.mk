@@ -15,13 +15,13 @@ LOCAL_CFLAGS += -include build/core/combo/include/arch/linux-aarch64/AndroidConf
 else
 LOCAL_CFLAGS += -include build/core/combo/include/arch/linux-arm/AndroidConfig.h
 endif
-LOCAL_CFLAGS += -I$(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr/include
+LOCAL_CFLAGS += -I$(BOARD_KERNEL_HEADER_DIR)
 LOCAL_C_INCLUDES := external/libcxx/include bionic/ bionic/libstdc++/include
 # For APQ8064
 LOCAL_CFLAGS += -I$(TOP)/kernel/include
 LOCAL_CFLAGS += -DIPA_ON_R3PC
 LOCAL_CFLAGS += -DMSM_IPA_TESTS
-LOCAL_ADDITIONAL_DEPENDENCIES := $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr
+LOCAL_ADDITIONAL_DEPENDENCIES := $(BOARD_KERNEL_HEADER_DEPENDENCIES)
 
 LOCAL_MODULE      := ip_accelerator
 LOCAL_SRC_FILES   := \

@@ -18,8 +18,8 @@ LOCAL_CLANG := false
 LOCAL_CFLAGS += -Werror
 LOCAL_SRC_FILES += $(commonSources) msm_iontest.c kernel_ion_tests.c user_ion_tests.c cp_ion_tests.c
 LOCAL_SRC_FILES += ion_test_utils.c
-LOCAL_C_INCLUDES := $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr/include/
-LOCAL_ADDITIONAL_DEPENDENCIES := $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr
+LOCAL_C_INCLUDES := $(BOARD_KERNEL_HEADER_DIR)
+LOCAL_ADDITIONAL_DEPENDENCIES := $(BOARD_KERNEL_HEADER_DEPENDENCIES)
 LOCAL_SHARED_LIBRARIES := \
         libc \
         libcutils \
