@@ -52,7 +52,7 @@ static struct cats_reg cats_reg_8937 = {
 	.sid_mask = 0x3FF,
 };
 
-static struct cats_reg cats_reg_titanium = {
+static struct cats_reg cats_reg_8953 = {
 	.phys_smmu_local_base = 0x1EE0000,
 	.cats_128_bit_base_addr = 0x0e000000,
 	.cats_64_bit_base_addr = 0x0f000000,
@@ -80,7 +80,7 @@ static struct target_config tc[] = {
 		.ts = {
 			.name = "msmtita",
 		},
-		.cr = &cats_reg_titanium,
+		.cr = &cats_reg_8953,
 	},
 	{
 		.ts = {
