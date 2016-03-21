@@ -70,5 +70,8 @@ endif
 if USEABNORMAL_RESET
 BUILD_TEST += abnormal_reset
 endif
+if USEQRNG
+BUILD_TEST += qrng
+endif
 SUBDIRS = $(BUILD_TEST)
 
