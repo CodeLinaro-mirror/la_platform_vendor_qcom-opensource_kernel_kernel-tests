@@ -73,5 +73,8 @@ endif
 if USESPINLOCK
 BUILD_TEST += spinlock
 endif
+if USEQRNG
+BUILD_TEST += qrng
+endif
 SUBDIRS = $(BUILD_TEST)
 
