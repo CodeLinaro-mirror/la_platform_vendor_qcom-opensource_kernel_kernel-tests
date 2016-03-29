@@ -2,7 +2,7 @@ ifneq (,$(filter $(QCOM_BOARD_PLATFORMS),$(TARGET_BOARD_PLATFORM)))
 ifneq (,$(filter arm aarch64 arm64, $(TARGET_ARCH)))
 LOCAL_PATH := $(call my-dir)
 commonSources :=
-
+ifeq (0,1)  # disable temporarily.
 # the dlkm
 DLKM_DIR   := device/qcom/common/dlkm
 
@@ -36,6 +36,6 @@ LOCAL_SRC_FILES := iontest.sh
 LOCAL_MODULE_TAGS := optional debug
 LOCAL_MODULE_PATH := $(TARGET_OUT_DATA)/kernel-tests
 include $(BUILD_PREBUILT)
-
+endif
 endif
 endif

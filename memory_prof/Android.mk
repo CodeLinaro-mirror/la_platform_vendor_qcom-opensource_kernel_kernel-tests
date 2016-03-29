@@ -4,7 +4,7 @@ LOCAL_PATH := $(call my-dir)
 
 # the dlkm
 DLKM_DIR   := device/qcom/common/dlkm
-
+ifeq (0,1)  # disable temporarily.
 include $(CLEAR_VARS)
 LOCAL_MODULE      := the_memory_prof_module.ko
 LOCAL_MODULE_TAGS := debug
@@ -84,6 +84,6 @@ endef
 MEMORY_PROF_ETC_FILE_LIST := README.txt $(subst $(LOCAL_PATH),,$(wildcard $(LOCAL_PATH)/alloc_profiles/*.txt))
 $(foreach TEST,$(MEMORY_PROF_ETC_FILE_LIST),$(eval $(call ADD_TEST,$(TEST))))
 
-
+endif
 endif
 endif

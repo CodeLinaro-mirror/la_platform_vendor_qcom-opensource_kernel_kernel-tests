@@ -1,6 +1,6 @@
 ifeq ($(call is-vendor-board-platform,QCOM),true)
 ifneq (, $(filter aarch64 arm arm64, $(TARGET_ARCH)))
-
+ifeq (0,1)  # disbale temporarily.
 DLKM_DIR := device/qcom/common/dlkm
 LOCAL_PATH := $(call my-dir)
 
@@ -81,7 +81,7 @@ endef
 
 IP_ACCELERATOR_FILE_LIST := README.txt run.sh test_env_setup.sh
 $(foreach TEST,$(IP_ACCELERATOR_FILE_LIST),$(eval $(call ADD_TEST,$(TEST))))
-
+endif
 endif # $(TARGET_ARCH)
 endif
 
