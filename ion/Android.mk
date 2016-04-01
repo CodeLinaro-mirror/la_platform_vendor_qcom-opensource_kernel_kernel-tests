@@ -16,6 +16,7 @@ include $(DLKM_DIR)/AndroidKernelModule.mk
 include $(CLEAR_VARS)
 LOCAL_MODULE := msm_iontest
 LOCAL_CFLAGS += -Werror
+LOCAL_CLANG := false
 LOCAL_SRC_FILES += $(commonSources) msm_iontest.c kernel_ion_tests.c user_ion_tests.c cp_ion_tests.c
 LOCAL_SRC_FILES += ion_test_utils.c
 LOCAL_C_INCLUDES := $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr/include/

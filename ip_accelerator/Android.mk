@@ -11,11 +11,6 @@ LOCAL_CFLAGS += -DIPA_ON_R3PC
 include $(DLKM_DIR)/AndroidKernelModule.mk
 
 include $(CLEAR_VARS)
-ifeq ($(TARGET_ARCH),aarch64)
-LOCAL_CFLAGS += -include build/core/combo/include/arch/linux-aarch64/AndroidConfig.h
-else
-LOCAL_CFLAGS += -include build/core/combo/include/arch/linux-arm/AndroidConfig.h
-endif
 LOCAL_CFLAGS += -I$(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr/include
 LOCAL_C_INCLUDES := external/libcxx/include bionic/ bionic/libstdc++/include
 # For APQ8064
@@ -24,6 +19,7 @@ LOCAL_CFLAGS += -DIPA_ON_R3PC
 LOCAL_ADDITIONAL_DEPENDENCIES := $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr
 
 LOCAL_MODULE      := ip_accelerator
+LOCAL_CLANG := false
 LOCAL_SRC_FILES   := \
 		DataPathTestFixture.cpp \
 		DataPathTests.cpp \

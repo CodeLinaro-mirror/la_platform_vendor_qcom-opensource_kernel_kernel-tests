@@ -15,6 +15,7 @@ include $(CLEAR_VARS)
 LOCAL_MODULE := memory_prof
 LOCAL_CFLAGS += -Wno-missing-field-initializers -Werror -g -DALLOC_PROFILES_PATH=/data/kernel-tests/memory_prof_data/alloc_profiles
 LOCAL_STRIP_MODULE = false
+LOCAL_CLANG := false
 LOCAL_SRC_FILES += memory_prof.c \
 	alloc_profiles.c \
 	memory_prof_util.c \
