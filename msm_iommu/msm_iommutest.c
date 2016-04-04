@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2013-2015, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2013-2016, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -413,7 +413,7 @@ static int get_config_index(struct target_struct target)
 {
 	int i;
 
-	for (i = 0; tc[i].ts.name; i++) {
+	for (i = 0; tc[i].ts.name[0] != '\0'; i++) {
 		if (!strncmp(target.name, tc[i].ts.name, NAME_LEN))
 			return i;
 	}
