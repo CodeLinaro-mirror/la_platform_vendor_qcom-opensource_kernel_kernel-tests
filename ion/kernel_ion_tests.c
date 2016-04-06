@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2012-2014, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2012-2014, 2016 The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -503,7 +503,7 @@ int test_ubuf_attr(const char *ion_dev, const char *msm_ion_dev,
 		int ion_kernel_fd, rc, ion_fd, map_fd;
 		struct ion_allocation_data alloc_data;
 		struct ion_fd_data fd_data;
-		unsigned long addr, flags, size;
+		unsigned long addr, flags, size = 0;
 		struct ion_test_data *test_data =
 				(struct ion_test_data *)ion_tp->test_plan_data;
 
