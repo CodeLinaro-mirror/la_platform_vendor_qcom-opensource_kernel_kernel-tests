@@ -1,4 +1,4 @@
-/* Copyright (c) 2013-2014, The Linux Foundation. All rights reserved.
+/* Copyright (c) 2013-2014, 2016, The Linux Foundation. All rights reserved.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 and
@@ -28,6 +28,19 @@
 #include "timing_debug.h"
 
 #define MEMORY_PROF_DEV_NAME "memory_prof"
+
+#ifdef __GFP_NO_KSWAPD
+#define mp_gfp_no_kswapd(gfp)	(gfp | __GFP_NO_KSWAPD)
+#else
+#define mp_gfp_no_kswapd(gfp)	(gfp & ~__GFP_KSWAPD_RECLAIM)
+#endif
+#ifdef __GFP_WAIT
+#define mp_gfp_wait(gfp)		(gfp | __GFP_WAIT)
+#define mp_gfp_not_wait(gfp)	(gfp & ~__GFP_WAIT)
+#else
+#define mp_gfp_wait(gfp)		(gfp | __GFP_RECLAIM)
+#define mp_gfp_not_wait(gfp)	(gfp & ~__GFP_RECLAIM)
+#endif
 
 struct memory_prof_module_data {
 	struct ion_client *client;
@@ -229,12 +242,12 @@ static gfp_t get_gfp_from_memory_prof_gfp(u64 mp_gfp)
 	if (mp_gfp & MP_GFP_NORETRY)
 		gfp |= __GFP_NORETRY;
 	if (mp_gfp & MP_GFP_NO_KSWAPD)
-		gfp |= __GFP_NO_KSWAPD;
+		gfp = mp_gfp_no_kswapd(gfp);
 	if (mp_gfp & MP_GFP_WAIT)
-		gfp |= __GFP_WAIT;
+		gfp = mp_gfp_wait(gfp);
 
 	if (mp_gfp & MP_GFPNOT_WAIT)
-		gfp &= ~__GFP_WAIT;
+		gfp = mp_gfp_not_wait(gfp);
 
 	return gfp;
 }
