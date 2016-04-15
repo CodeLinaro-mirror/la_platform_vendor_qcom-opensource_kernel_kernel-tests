@@ -30,6 +30,7 @@
 #ifndef __MEMORY_PROF_UTIL_H__
 #define __MEMORY_PROF_UTIL_H__
 
+#include <stdio.h>
 #include <stdbool.h>
 #include <sys/time.h>
 

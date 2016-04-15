@@ -47,7 +47,7 @@ include $(BUILD_EXECUTABLE)
 
 include $(CLEAR_VARS)
 LOCAL_MODULE := memfeast
-LOCAL_CFLAGS += -g
+LOCAL_CFLAGS += -g -Werror
 LOCAL_STRIP_MODULE = false
 LOCAL_SRC_FILES += memfeast.c memory_prof_util.c
 LOCAL_SHARED_LIBRARIES := \
