@@ -71,14 +71,6 @@ fi
 
 AM_CONDITIONAL(USE_GLIB, test "x${with_glib}" = "xyes")
 
-msm_iommu_configured=no
-autoconf="${with_kernel}/include/generated/autoconf.h"
-if test -f ${autoconf}; then
-	if grep -q "^#define CONFIG_MSM_IOMMU 1" ${autoconf}; then
-		msm_iommu_configured=yes
-	fi
-fi
-
 # Build G-Link Tests only if kernel module enabled
 msm_glink_configured=no
 autoconf="${with_kernel}/include/generated/autoconf.h"
@@ -122,7 +114,7 @@ ENABLE_KERNEL_TEST([ion],[include the ion test (default=yes)])
 ENABLE_KERNEL_TEST([ipc_logging],[include the ipc_logging test (default=yes)])
 
 # memory_prof
-ENABLE_KERNEL_TEST([memory_prof],[include the memory profiling test (default=yes)],[$msm_iommu_configured])
+ENABLE_KERNEL_TEST([memory_prof],[include the memory profiling test (default=yes)])
 
 # msm-bus
 ENABLE_KERNEL_TEST([msm-bus],[include the MSM bus test (default=yes)])
