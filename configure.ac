@@ -170,6 +170,9 @@ ENABLE_KERNEL_TEST([glink],[include the glink test (default=yes)], [$msm_glink_c
 # spinlock
 ENABLE_KERNEL_TEST([spinlock],[include the spinlock test (default=yes)])
 
+# qrng
+ENABLE_KERNEL_TEST([qrng],[include the qrng test (default=yes)])
+
 AC_SUBST([CFLAGS])
 AC_SUBST([CC])
 
@@ -205,5 +208,6 @@ AC_CONFIG_FILES([
 	modsign/Makefile
 	glink/Makefile
 	spinlock/Makefile
+	qrng/Makefile
 	])
 AC_OUTPUT
