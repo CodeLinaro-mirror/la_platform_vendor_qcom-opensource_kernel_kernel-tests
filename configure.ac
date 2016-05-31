@@ -131,8 +131,8 @@ ENABLE_KERNEL_TEST([watchdog],[include the watchdog test (default=yes)])
 # ocmem
 ENABLE_KERNEL_TEST([ocmem],[include the ocmem test (default=yes)],[$msm_ocmem_configured])
 
-# iommu
-ENABLE_KERNEL_TEST([iommu],[include the iommu test (default=yes)])
+# msm_iommu
+ENABLE_KERNEL_TEST([msm_iommu],[include the msm_iommu test (default=yes)])
 
 # ip_accelerator
 ENABLE_KERNEL_TEST([ip_accelerator],[include the ip_accelerator test (default=yes)])

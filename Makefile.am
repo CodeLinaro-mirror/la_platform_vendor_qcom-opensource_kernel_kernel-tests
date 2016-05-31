@@ -30,7 +30,7 @@ endif
 if USEOCMEM
 BUILD_TEST += ocmem
 endif
-if USEIOMMU
+if USEMSM_IOMMU
 BUILD_TEST += msm_iommu
 endif
 if USEBAM_DMUX_LOOPBACK
