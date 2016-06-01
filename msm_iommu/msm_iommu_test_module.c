@@ -59,6 +59,11 @@ struct cats_reg cats = {
 #define ENABLE_CATS			0x1
 #define ENABLE_CUSTOM_SID		0x1
 
+#if defined(CONFIG_IOMMU_AARCH64)
+#define CATS_33_BIT			0x1
+#define CATS_33_BIT_SHIFT		31
+#endif
+
 #ifdef CONFIG_IOMMU_LPAE
 static const unsigned int LPAE_ENABLED = 1;
 #else
@@ -108,7 +113,7 @@ static void free_iommu_list(struct msm_iommu_test *iommu_test)
 	}
 }
 
-#ifdef CONFIG_OF
+#ifdef CONFIG_OF_DEVICE
 static int parse_iommu_instance(struct msm_iommu_test *iommu_test,
 				struct device_node *iommu_node,
 				unsigned int iommu_idx)
@@ -1015,13 +1020,17 @@ static int cats_test(const struct msm_iommu_test *iommu_test,
 	unsigned long pattern;
 	phys_addr_t magic_phys;
 	phys_addr_t cats_phys;
-	u32 mux, iova;
+	u32 mux;
+	unsigned long iova;
 	void __iomem *smmu_local_base;
 	u32 *sids = NULL;
 	u32 *sid_masks = NULL;
+	struct target_struct target;
 
 	if (iommu_test->iommu_rev != 2)
 		goto out;
+
+	get_target(&target);
 
 	domain_id = create_domain(&domain);
         if (domain_id < 0) {
@@ -1096,13 +1105,20 @@ static int cats_test(const struct msm_iommu_test *iommu_test,
 	}
 
 	/* Any random VA to be used */
-	iova = 0x0abcd000;
 	for (i = 0; i < sid_list.count; i++) {
+#if defined(CONFIG_IOMMU_AARCH64)
+		if ((strcmp(target.name, "msm8976") &&
+		     (tst_iommu->cats_tbu_id & TBU_ID_MASK) == 0))
+			iova = 0x10abcd000;
+		else
+#endif
+			iova = 0x0abcd000;
+
 		for (j = 0; j < 15; j++) {
 			iova += (1 << 28);
 			ret = iommu_map(domain, iova, magic_phys, SZ_4K, prot);
 			if (ret) {
-				pr_err("%s: could not map 0x%u in domain %p\n",
+				pr_err("%s: could not map 0x%lu in domain %p\n",
 						__func__, iova, domain);
 				goto free_sid;
 			}
@@ -1113,6 +1129,12 @@ static int cats_test(const struct msm_iommu_test *iommu_test,
 			mux |= (((iova & VA_REMAP_MASK) >> VA_REMAP) << cats.va_remap_shift);
 			mux |= (ENABLE_CUSTOM_SID << cats.enable_sid_shift);
 			mux |= ((sid_list.sids[i] & cats.sid_mask) << cats.sid_shift);
+
+#if defined(CONFIG_IOMMU_AARCH64)
+			if ((strcmp(target.name, "msm8976") &&
+			     (tst_iommu->cats_tbu_id & TBU_ID_MASK) == 0))
+				mux |= CATS_33_BIT << CATS_33_BIT_SHIFT;
+#endif
 
 			if (tst_iommu->is_mm_tbu) {
 				writel_relaxed(mux, smmu_local_base + SMMU_CATS_128_BIT_CTL_SEC);

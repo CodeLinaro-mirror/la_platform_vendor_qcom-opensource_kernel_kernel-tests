@@ -72,6 +72,12 @@ static struct target_config tc[] = {
 	},
 	{
 		.ts = {
+			.name = "msm8976",
+		},
+		.cr = &cats_reg_v1,
+	},
+	{
+		.ts = {
 			.name = "msm8937",
 		},
 		.cr = &cats_reg_8937,
