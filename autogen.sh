@@ -3,8 +3,10 @@
 # autogen.sh -- Autotools bootstrapping
 #
 
-aclocal-1.11 &&\
+AUTO_TOOLS_VER=$(automake --version | grep ^automake | sed 's/^.* //g' | cut -d'.' -f1-2)
+
+aclocal-${AUTO_TOOLS_VER} &&\
 autoheader &&\
 autoconf &&\
-automake-1.11 --add-missing --copy
+automake-${AUTO_TOOLS_VER} --add-missing --copy
 

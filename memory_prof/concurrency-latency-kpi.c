@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2015, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2015-2016, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -145,6 +145,8 @@ static void vmstat_init(void)
 
 	while ((read = getline(&line, &len, fp)) != -1) {
 		tok = strtok(line, " ");
+		if (!tok)
+			continue;
 		tok_len = strlen(tok);
 		MALLOC(char *, vmstat_strings[i], tok_len);
 		strncpy(vmstat_strings[i], tok, tok_len);
@@ -186,6 +188,8 @@ static long *get_vmstat(void)
 	while ((read = getline(&line, &len, fp)) != -1) {
 		strtok(line, " ");
 		tok = strtok(NULL, " ");
+		if (!tok)
+			continue;
 		v[i++] = strtol(tok, NULL, 0);
 	}
 
