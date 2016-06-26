@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2015, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2015-2016, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -210,8 +210,7 @@ public:
 			Each table contains a single \"bypass\" rule \
 			(all data goes to output pipe 0, 1  and 2 (accordingly)) \
 			2. Generate and commit 3 ETH2 filtering rules: \
-			All MAC DST == (aabbccddee11) && \
-			    MAC SRC == (22eeddccbbaa) traffic goes to routing table 0 \
+			All MAC DST == (aabbccddee11) traffic goes to routing table 0 \
 			All MAC ETH TYPE ==    (0800) traffic goes to routing table 1 \
 			All (1)                       traffic goes to routing table 2";
 		m_minIPAHwType = IPA_HW_v2_5;
@@ -277,22 +276,14 @@ public:
 		flt_rule_entry.rule.action = IPA_PASS_TO_ROUTING;
 		flt_rule_entry.rule.rt_tbl_hdl = routing_table0.hdl;
 
-		// SRC || DST
-		flt_rule_entry.rule.attrib.attrib_mask =
-			IPA_FLT_MAC_DST_ADDR_ETHER_II |
-			IPA_FLT_MAC_SRC_ADDR_ETHER_II;
+		// DST
+		flt_rule_entry.rule.attrib.attrib_mask = IPA_FLT_MAC_DST_ADDR_ETHER_II;
 		memcpy(flt_rule_entry.rule.attrib.dst_mac_addr_mask,
 			m_MAC_ADDR_MASK_ALL,
 			sizeof(flt_rule_entry.rule.attrib.dst_mac_addr_mask));
 		memcpy(flt_rule_entry.rule.attrib.dst_mac_addr,
 			m_ETH2_DST_ADDR,
 			sizeof(flt_rule_entry.rule.attrib.dst_mac_addr));
-		memcpy(flt_rule_entry.rule.attrib.src_mac_addr_mask,
-			m_MAC_ADDR_MASK_ALL,
-			sizeof(flt_rule_entry.rule.attrib.src_mac_addr_mask));
-		memcpy(flt_rule_entry.rule.attrib.src_mac_addr,
-			m_ETH2_SRC_ADDR,
-			sizeof(flt_rule_entry.rule.attrib.src_mac_addr));
 		if ((uint8_t)-1 == FilterTable0.AddRuleToTable(flt_rule_entry))
 		{
 			LOG_MSG_ERROR ("Adding RuleTable(0) to Filtering");
@@ -386,10 +377,8 @@ public:
 			Each table contains a single \"bypass\" rule \
 			(all data goes to output pipe 0, 1  and 2 (accordingly)) \
 			2. Generate and commit 3 ETH2 filtering rules: \
-			All MAC SRC == (22eeddccbbaa) && \
-			    MAC ETH TYPE ==    (0800) traffic goes to routing table 0 \
-			All MAC DST == (aabbccddee11) && \
-			    MAC ETH TYPE ==    (0801) traffic goes to routing table 1 \
+			All MAC SRC == (22eeddccbbaa) traffic goes to routing table 0 \
+			All MAC ETH TYPE ==    (0801) traffic goes to routing table 1 \
 			All (1)                       traffic goes to routing table 2";
 		m_minIPAHwType = IPA_HW_v2_5;
 		m_maxIPAHwType = IPA_HW_MAX;
@@ -453,16 +442,13 @@ public:
 		flt_rule_entry.status = -1; // return value
 		flt_rule_entry.rule.action = IPA_PASS_TO_ROUTING;
 		flt_rule_entry.rule.rt_tbl_hdl = routing_table0.hdl;
-		flt_rule_entry.rule.attrib.attrib_mask =
-			IPA_FLT_MAC_SRC_ADDR_ETHER_II |
-			IPA_FLT_MAC_ETHER_TYPE;
+		flt_rule_entry.rule.attrib.attrib_mask = IPA_FLT_MAC_SRC_ADDR_ETHER_II;
 		memcpy(flt_rule_entry.rule.attrib.src_mac_addr_mask,
 			m_MAC_ADDR_MASK_ALL,
 			sizeof(flt_rule_entry.rule.attrib.src_mac_addr_mask));
 		memcpy(flt_rule_entry.rule.attrib.src_mac_addr,
 			m_ETH2_SRC_ADDR,
 			sizeof(flt_rule_entry.rule.attrib.src_mac_addr));
-		flt_rule_entry.rule.attrib.ether_type = ETH_P_IP;
 
 		if ((uint8_t)-1 == FilterTable0.AddRuleToTable(flt_rule_entry))
 		{
@@ -477,14 +463,7 @@ public:
 
 		// Configuring Filtering Rule 1 - ETH2 type
 		flt_rule_entry.rule.rt_tbl_hdl=routing_table1.hdl;
-		flt_rule_entry.rule.attrib.attrib_mask =
-			IPA_FLT_MAC_DST_ADDR_ETHER_II | IPA_FLT_MAC_ETHER_TYPE;
-		memcpy(flt_rule_entry.rule.attrib.dst_mac_addr_mask,
-			m_MAC_ADDR_MASK_ALL,
-			sizeof(flt_rule_entry.rule.attrib.dst_mac_addr_mask));
-		memcpy(flt_rule_entry.rule.attrib.dst_mac_addr,
-			m_ETH2_DST_ADDR,
-			sizeof(flt_rule_entry.rule.attrib.dst_mac_addr));
+		flt_rule_entry.rule.attrib.attrib_mask = IPA_FLT_MAC_ETHER_TYPE;
 		flt_rule_entry.rule.attrib.ether_type = ETH_P_IP + 1;
 		if ((uint8_t)-1 == FilterTable0.AddRuleToTable(flt_rule_entry))
 		{
@@ -539,7 +518,7 @@ public:
 
 		memcpy(&m_sendBuffer3[ETH2_DST_ADDR_OFFSET],
 			m_ETH2_SRC_ADDR, ETH_ALEN);
-		memcpy(&m_sendBuffer3[ETH2_DST_ADDR_OFFSET],
+		memcpy(&m_sendBuffer3[ETH2_SRC_ADDR_OFFSET],
 			m_ETH2_DST_ADDR, ETH_ALEN);
 		memcpy(&m_sendBuffer3[ETH2_ETH_TYPE_OFFSET],
 			&wrong_ether_type, sizeof(wrong_ether_type));
@@ -565,11 +544,8 @@ public:
 			Each table contains a single \"bypass\" rule \
 			(all data goes to output pipe 0, 1  and 2 (accordingly)) \
 			2. Generate and commit 3 ETH2 filtering rules: \
-			All MAC SRC == (22eeddccbbaa) && \
-			MAC DST == (aabbccddee11) && \
-			MAC ETH TYPE ==    (0800) traffic goes to routing table 0 \
-			All MAC SRC == (22eeddccbbaa) && \
-			MAC DST == (aabbccddee11) traffic goes to routing table 1 \
+			All MAC SRC == (22eeddccbbaa) traffic goes to routing table 0 \
+			All MAC ETH TYPE ==    (0800) traffic goes to routing table 1 \
 			All (1)                       traffic goes to routing table 2";
 		m_minIPAHwType = IPA_HW_v2_5;
 		m_maxIPAHwType = IPA_HW_MAX;
@@ -634,24 +610,14 @@ public:
 		flt_rule_entry.rule.action = IPA_PASS_TO_ROUTING;
 		flt_rule_entry.rule.rt_tbl_hdl = routing_table0.hdl;
 
-		// SRC | DST | ETH type
-		flt_rule_entry.rule.attrib.attrib_mask =
-			IPA_FLT_MAC_DST_ADDR_ETHER_II |
-			IPA_FLT_MAC_SRC_ADDR_ETHER_II |
-			IPA_FLT_MAC_ETHER_TYPE;
-		memcpy(flt_rule_entry.rule.attrib.dst_mac_addr_mask,
-			m_MAC_ADDR_MASK_ALL,
-			sizeof(flt_rule_entry.rule.attrib.dst_mac_addr_mask));
-		memcpy(flt_rule_entry.rule.attrib.dst_mac_addr,
-			m_ETH2_DST_ADDR,
-			sizeof(flt_rule_entry.rule.attrib.dst_mac_addr));
+		// SRC
+		flt_rule_entry.rule.attrib.attrib_mask = IPA_FLT_MAC_SRC_ADDR_ETHER_II;
 		memcpy(flt_rule_entry.rule.attrib.src_mac_addr_mask,
 			m_MAC_ADDR_MASK_ALL,
 			sizeof(flt_rule_entry.rule.attrib.src_mac_addr_mask));
 		memcpy(flt_rule_entry.rule.attrib.src_mac_addr,
 			m_ETH2_SRC_ADDR,
 			sizeof(flt_rule_entry.rule.attrib.src_mac_addr));
-		flt_rule_entry.rule.attrib.ether_type = ETH_P_IP;
 		if ((uint8_t)-1 == FilterTable0.AddRuleToTable(flt_rule_entry))
 		{
 			LOG_MSG_ERROR ("Adding RuleTable(0) to Filtering");
@@ -695,26 +661,29 @@ public:
 		uint16_t ether_type = ETH_P_IP;
 		uint16_t wrong_ether_type = 0x1234;
 
-		// SRC correct, DST correct, ETH type correct
+		// SRC correct, DST wrong, ETH type wrong
 		memcpy(&m_sendBuffer1[ETH2_SRC_ADDR_OFFSET],
 			m_ETH2_SRC_ADDR, ETH_ALEN);
 		memcpy(&m_sendBuffer1[ETH2_DST_ADDR_OFFSET],
 			m_ETH2_DST_ADDR, ETH_ALEN);
+		m_sendBuffer1[ETH2_DST_ADDR_OFFSET] = 0x00;
 		memcpy(&m_sendBuffer1[ETH2_ETH_TYPE_OFFSET],
-			&ether_type, sizeof(ether_type));
+			&wrong_ether_type, sizeof(wrong_ether_type));
 
-		// SRC wrong, DST correct, ETH type correct
+		// SRC wrong, DST wrong, ETH type correct
 		memcpy(&m_sendBuffer2[ETH2_SRC_ADDR_OFFSET],
 			m_ETH2_SRC_ADDR, ETH_ALEN);
 		m_sendBuffer2[ETH2_SRC_ADDR_OFFSET] = 0x00;
 		memcpy(&m_sendBuffer2[ETH2_DST_ADDR_OFFSET],
 			m_ETH2_DST_ADDR, ETH_ALEN);
+		m_sendBuffer2[ETH2_DST_ADDR_OFFSET] = 0x00;
 		memcpy(&m_sendBuffer2[ETH2_ETH_TYPE_OFFSET],
 			&ether_type, sizeof(ether_type));
 
-		// SRC correct, DST correct, ETH type wrong
+		// SRC wrong, DST correct, ETH type wrong
 		memcpy(&m_sendBuffer3[ETH2_SRC_ADDR_OFFSET],
 			m_ETH2_SRC_ADDR, ETH_ALEN);
+		m_sendBuffer3[ETH2_SRC_ADDR_OFFSET] = 0x00;
 		memcpy(&m_sendBuffer3[ETH2_DST_ADDR_OFFSET],
 			m_ETH2_DST_ADDR, ETH_ALEN);
 		memcpy(&m_sendBuffer3[ETH2_ETH_TYPE_OFFSET],
