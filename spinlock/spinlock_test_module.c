@@ -459,6 +459,8 @@ static int spinlock_test_probe(struct platform_device *pdev)
 		return -ENOMEM;
 	}
 
+	arch_setup_dma_ops(&pdev->dev, 0, U64_MAX, NULL, 0);
+
 	dma_set_coherent_mask(&pdev->dev, DMA_BIT_MASK(64));
 	uncached_lock = dma_alloc_coherent(&pdev->dev, sizeof(spinlock_t), &phys, GFP_KERNEL);
 	if (!uncached_lock) {

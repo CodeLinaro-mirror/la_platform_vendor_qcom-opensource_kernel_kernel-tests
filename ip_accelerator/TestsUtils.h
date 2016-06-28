@@ -580,6 +580,7 @@ struct ipa_ep_cfg_aggr {
 	uint32_t aggr_time_limit;
 	uint32_t aggr_pkt_limit;
 	uint32_t aggr_hard_byte_limit_en;
+	bool aggr_sw_eof_active;
 };
 
 struct ipa_ep_cfg_route {
@@ -615,6 +616,11 @@ struct ipa_ep_cfg_metadata {
 	uint32_t qmap_id;
 };
 
+struct ipa_ep_cfg_seq {
+	bool set_dynamic;
+	int seq_type;
+};
+
 /*
  * This struct is a mirroring of the ipa struct
  * the test module expect to get from user-space the
@@ -633,6 +639,7 @@ struct test_ipa_ep_cfg {
 	struct ipa_ep_cfg_cfg cfg;
 	struct ipa_ep_cfg_metadata_mask metadata_mask;
 	struct ipa_ep_cfg_metadata meta;
+	struct ipa_ep_cfg_seq seq;
 };
 
 /*! @brief Struct for the IPAv3.0 UL packet status header */

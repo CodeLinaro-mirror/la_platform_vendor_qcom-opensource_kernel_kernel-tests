@@ -395,18 +395,16 @@ int do_profile_alloc_for_heap(unsigned int heap_id_mask,
 	uint8_t *buf = MAP_FAILED;
 	struct ion_fd_data fd_data;
 	struct timeval tv_before, tv_after, tv_result;
-	char **pre_alloc_list = NULL;
 	bool need_to_close_ionfd = true;
+	char *plist[MAX_PRE_ALLOC_SIZE];
+	memset(plist, 0, MAX_PRE_ALLOC_SIZE * sizeof(char *));
 
 	if (do_pre_alloc) {
-		char *plist[MAX_PRE_ALLOC_SIZE];
-		memset(plist, 0, MAX_PRE_ALLOC_SIZE * sizeof(char *));
 		if (alloc_mem_list(plist, ion_pre_alloc_size) < 0) {
 			rc = 1;
 			perror("couldn't create pre-allocated buffer");
 			goto out;
 		}
-		pre_alloc_list = plist;
 	}
 
 	if (alloc_ms)
@@ -545,7 +543,7 @@ close_ion:
 		close(ionfd);
 free_mem_list:
 	if (do_pre_alloc)
-		free_mem_list(pre_alloc_list);
+		free_mem_list(plist);
 out:
 	return rc;
 }
