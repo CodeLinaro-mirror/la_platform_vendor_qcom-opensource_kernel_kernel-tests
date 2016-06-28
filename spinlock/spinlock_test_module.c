@@ -25,6 +25,7 @@
 #include <linux/slab.h>
 #include <linux/ktime.h>
 #include <linux/dma-mapping.h>
+#include <linux/version.h>
 
 #define MODULE_NAME "spinlock_test"
 #define CPU_NUM_MAX	NR_CPUS
@@ -459,7 +460,9 @@ static int spinlock_test_probe(struct platform_device *pdev)
 		return -ENOMEM;
 	}
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(3,18,0))
 	arch_setup_dma_ops(&pdev->dev, 0, U64_MAX, NULL, 0);
+#endif
 
 	dma_set_coherent_mask(&pdev->dev, DMA_BIT_MASK(64));
 	uncached_lock = dma_alloc_coherent(&pdev->dev, sizeof(spinlock_t), &phys, GFP_KERNEL);
