@@ -156,7 +156,7 @@ bool buffers_are_equal(char *src, char *dst, size_t len, int *fail_index)
 	return true;
 }
 
-int file_exists(const char const *fname)
+int file_exists(const char* const fname)
 {
 	struct stat tmp;
 	return stat(fname, &tmp) == 0;

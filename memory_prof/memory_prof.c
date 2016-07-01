@@ -710,7 +710,7 @@ struct file_reader_getline_data {
 	char *buf;
 	FILE *fp;
 	int linum;
-	const char const *path;
+	const char* path;
 };
 
 static const char *alloc_profile_file_reader_getline(
