@@ -25,6 +25,12 @@ if USE_GLIB
     ip_accelerator_LDFLAGS = -lpthread @GLIB_LIBS@
 endif
 
+if HAVE_LIBXML
+requiredlibs =  ${LIBXML_LIB} -lxml2
+ip_accelerator_LDADD = $(requiredlibs)
+AM_CXXFLAGS += ${LIBXML_CFLAGS} -DHAVE_LIBXML
+endif
+
 ip_acceleratordir            = $(prefix)/ip_accelerator
 ip_accelerator_PROGRAMS      = ip_accelerator
 dist_ip_accelerator_SCRIPTS  = run.sh
