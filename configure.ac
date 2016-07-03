@@ -18,6 +18,12 @@ AC_PROG_INSTALL
 AC_PROG_MAKE_SET
 AC_PROG_CXX
 
+PKG_CHECK_MODULES([LIBXML], [libxml-2.0],
+[AM_CONDITIONAL(HAVE_LIBXML, true)],
+[AM_CONDITIONAL(HAVE_LIBXML, false)])
+AC_SUBST([LIBXML_CFLAGS])
+AC_SUBST([LIBXML_LIBS])
+
 AC_ARG_WITH(sanitized-headers,
 	AS_HELP_STRING([--with-sanitized-headers=DIR],
 		[Specify the location of the sanitized Linux headers]),

@@ -2908,6 +2908,7 @@ public:
 		m_name = "MBIMAggregationMultiplePacketsTest";
 		m_description = "MBIM Aggregation multiple packets test - sends 9 packets "
 				"with same stream ID and receives 1 aggregated packet with 2 NDPs";
+		this->m_runInRegression = false;
 	}
 
 	/////////////////////////////////////////////////////////////////////////////////
