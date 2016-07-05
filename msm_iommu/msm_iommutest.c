@@ -58,6 +58,7 @@ int debug_level = ERR;
 #define STRESS_TEST		2
 #define REPEAT_TEST		3
 
+#define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 struct test_results {
 	unsigned int no_tests;
 	unsigned int no_skipped;
@@ -413,7 +414,7 @@ static int get_config_index(struct target_struct target)
 {
 	int i;
 
-	for (i = 0; tc[i].ts.name; i++) {
+	for (i = 0; i < ARRAY_SIZE(tc); i++) {
 		if (!strncmp(target.name, tc[i].ts.name, NAME_LEN))
 			return i;
 	}
