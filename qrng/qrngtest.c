@@ -157,9 +157,9 @@ static int read_src(int fd, void *buf, size_t size)
 	fds[0].events = POLLIN;
 
 	/* must be a valid size */
-	if (!size) {
+	if (!size || (size > SSIZE_MAX)) {
 		if (verbose)
-			printf("Size should not be zero\n");
+			printf("Invalid size passed\n");
 
 		return EXIT_COULD_NOT_READ_DEVICE;
 	}
