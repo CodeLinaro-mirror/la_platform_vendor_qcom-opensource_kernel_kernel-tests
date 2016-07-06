@@ -1,4 +1,4 @@
-# Copyright (c) 2014, The Linux Foundation. All rights reserved.
+# Copyright (c) 2014, 2016, The Linux Foundation. All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
 # modification, are permitted provided that the following conditions are
@@ -38,14 +38,21 @@ fi
 # Mount debugfs
 mount -t debugfs nodev /sys/kernel/debug 2>/dev/null
 
+core_ctl_mod_name=core_ctl
+core_ctl_mod=/system/lib/modules/core_ctl.ko
+core_ctl=0
+
 ipi_test_mod=${modpath}/ipi_test_module.ko
 ipi_test_module_name=ipi_test_module
-ipi_test_times="/sys/kernel/debug/ipi_test/test_times"
-ipi_test_result="/sys/kernel/debug/ipi_test/test_result"
+ipi_test_iter="/sys/kernel/debug/ipi_test/iteration"
+ipi_test_result="/sys/kernel/debug/ipi_test/result"
+ipi_test_start="/sys/kernel/debug/ipi_test/start"
 
 # Begin script execution here
 # Sets 10000 as a default interation number of times to test IPI
-test_times=10000
+test_iter=10000
+test_type=1
+verbose=0
 
 while [ $# -gt 0 ]
 do
@@ -57,22 +64,35 @@ do
 		shift 1
 		;;
 	-r | --repeatability)
-		test_times=1000000
+		test_iter=1000000
 		shift 1
 		;;
 	-s | --stress)
+		test_type=3
+		test_iter=500000
 		shift 1
 		;;
 	-v | --verbose)
+		verbose=1
 		shift 1
 		;;
 	-t | --times)
-	test_times=$2
-	shift 2
-	;;
+		test_iter=$2
+		shift 2
+		;;
+	-e | --test_type)
+		test_type=$2
+		shift 2
+		;;
 	-h | --help | *)
-	echo " Usage: $0 [(-t | --times) <test_number>] [-n | --nominal]"
-	echo " test_number: the times number of ipi to test"
+	echo " Usage: $0 [[(-t | --times) <iterations>] [(-e | --test_type) <test_type>]"
+	echo "		 [-s | --stress] [-v | --verbose]"
+	echo " iterations: the times number of ipi to test"
+	echo " test_type: "
+	echo "1. Use smp_single: send IPI one by one to all cores"
+	echo "2. Use smp_many: send IPI to all cores at once"
+	echo "3. Use Both: (1 & 2)"
+	echo "Recommended maximum iterations: 1000000"
 	exit 1
 	;;
 	esac
@@ -81,39 +101,78 @@ done
 ipi_test_init(){
 	# insert ipi_test_module
 	insmod $ipi_test_mod
-	if [ $? -ne 0 ] || [ ! -e $ipi_test_procfs ]; then
+	if [ $? -ne 0 ]; then
 		echo "ERROR: failed to load module $ipi_test_mod"
+		# re insert core_ctl
+		if [ "$core_ctl" -eq 1 ]; then
+			echo "Re insert core_ctl"
+			insmod $core_ctl_mod
+			if [ $? -ne 0 ]; then
+				echo "ERROR: failed to load module $core_ctl_mod"
+			fi
+		fi
 		exit 1
 	fi
 }
 
 ipi_test_exit(){
 	#remove ipi_test_module after test
-	lsmod | grep "$ipi_test_module_name" >> /dev/null
-	if [ $? -eq 0 ]; then
-		rmmod $ipi_test_module_name
+	rmmod $ipi_test_module_name > /dev/null 2>&1
+	if [ $? -ne 0 ]; then
+		echo "Failed to remove module $ipi_test_mod"
+	fi
+
+	if [ "$core_ctl" -eq 1 ]; then
+		echo "Re insert core_ctl"
+		insmod $core_ctl_mod
 		if [ $? -ne 0 ]; then
-			echo "ERROR: failed to remove module $ipi_test_mod"
+			echo "Failed to load module $core_ctl_mod"
 		fi
 	fi
 }
 
 ipi_test(){
-	ipi_test_init
+
+	# Remove core ctl to avoid cpu hotplug in middle of the test.
+	echo "Removing core_ctl.."
+	lsmod | grep "$core_ctl_mod_name" >> /dev/null
+	if [ $? -eq 0 ]; then
+		core_ctl=1
+                rmmod $core_ctl_mod_name
+		if [ $? -ne 0 ]; then
+                        echo "ERROR: failed to remove module $core_ctl_mod_name"
+			exit 1
+                fi
+        fi
+
+	if [ "$test_iter" -gt 1000000 ]; then
+		echo "Recommended iterations are: 1000000"
+		echo "so truncated to max iterations."
+		test_iter=1000000
+	fi
 
 	echo "IPI test starting"
-	echo $test_times > ${ipi_test_times}
-	test_result=`cat ${ipi_test_result}`
+	ipi_test_init
 
-	ipi_test_exit
-
-	if [ "$test_result" -eq "0" ]; then
-		echo "Test passed"
-		exit 0
+	echo $test_iter > ${ipi_test_iter}
+	echo $test_type > ${ipi_test_start}
+	if [ $? -eq 0 ]; then
+		echo "Done.. "
+		echo "Max time taken for IPI: (nsec)"
+		cat ${ipi_test_start}
 	else
-		echo "Test failed"
+		ipi_test_exit
+		echo "Test Result: FAILED"
 		exit 1
 	fi
+
+	if [ "$verbose" -eq 1 ]; then
+		cat ${ipi_test_result}
+	fi
+
+	ipi_test_exit
+	echo "Test Result: PASS"
+	exit 0
 }
 
-ipi_test
+ipi_test $test_iter $test_type
