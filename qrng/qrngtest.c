@@ -36,6 +36,7 @@
 #include <linux/types.h>
 #include <sys/time.h>
 #include <sys/poll.h>
+#include <limits.h>
 
 /* Local defines */
 #ifndef min
