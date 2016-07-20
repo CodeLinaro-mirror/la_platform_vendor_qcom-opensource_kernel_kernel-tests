@@ -170,12 +170,11 @@ static int ipi_test_run(bool val)
 
 static int set_ipitest_start(void *data, u64 val)
 {
-	int cpu, ret = 0;
-
-	memset(ipi_test_array, 0, sizeof(ipi_test_array));
-	memset(ipi_max_time, 0, sizeof(ipi_max_time));
+	int ret = 0;
 
 #ifdef CONFIG_HOTPLUG_CPU
+	int cpu;
+
 	for_each_present_cpu(cpu) {
 		if (!cpu_online(cpu)) {
 			ret = cpu_up(cpu);
@@ -186,7 +185,9 @@ static int set_ipitest_start(void *data, u64 val)
 		}
 	}
 #endif
-	ret = 0;
+	memset(ipi_test_array, 0, sizeof(ipi_test_array));
+	memset(ipi_max_time, 0, sizeof(ipi_max_time));
+
 	switch (val) {
 	case 1:
 		ret = ipi_test_run(0);
