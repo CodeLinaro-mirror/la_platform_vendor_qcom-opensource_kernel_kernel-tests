@@ -10,14 +10,14 @@ LOCAL_COPY_HEADERS      := msm_bus_test.h
 include $(BUILD_COPY_HEADERS)
 
 LOCAL_MODULE      := msm_bus_ioctl.ko
-LOCAL_MODULE_TAGS := eng
+LOCAL_MODULE_TAGS := debug
 include $(DLKM_DIR)/AndroidKernelModule.mk
 
 include $(CLEAR_VARS)
 LOCAL_MODULE      := msm_bus_test
 LOCAL_SRC_FILES   := msm_bus_test.c
 LOCAL_C_FLAGS := -lpthread
-LOCAL_MODULE_TAGS := eng
+LOCAL_MODULE_TAGS := debug
 LOCAL_MODULE_PATH := $(TARGET_OUT_DATA)/kernel-tests
 include $(BUILD_EXECUTABLE)
 
