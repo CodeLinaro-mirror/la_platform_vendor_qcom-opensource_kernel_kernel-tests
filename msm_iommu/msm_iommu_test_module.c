@@ -1,4 +1,4 @@
-/* Copyright (c) 2013-2014, The Linux Foundation. All rights reserved.
+/* Copyright (c) 2013-2015, The Linux Foundation. All rights reserved.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 and
@@ -37,6 +37,32 @@
 static struct class *iommu_test_class;
 static int iommu_test_major;
 static struct device *iommu_test_dev;
+
+struct cats_reg cats = {
+	.phys_smmu_local_base = 0x1EF0000,
+	.cats_128_bit_base_addr = 0x40000000,
+	.cats_64_bit_base_addr = 0x60000000,
+	.tbu_id_shift = 0x1,
+	.va_remap_shift = 0x5,
+	.enable_sid_shift = 0x8,
+	.sid_shift = 0x9,
+	.sid_mask = 0x3FF,
+};
+
+#define TBU_ID_MASK  (((1 << cats.va_remap_shift) - 1) >> cats.tbu_id_shift)
+#define VA_REMAP (32 - (cats.enable_sid_shift - cats.va_remap_shift))
+#define VA_REMAP_MASK (((1 << (cats.enable_sid_shift - cats.va_remap_shift)) - 1) << VA_REMAP)
+
+#define SMMU_CATS_128_BIT_CTL_SEC	0x18
+#define SMMU_CATS_64_BIT_CTL_SEC	0x10
+
+#define ENABLE_CATS			0x1
+#define ENABLE_CUSTOM_SID		0x1
+
+#if defined(CONFIG_IOMMU_AARCH64)
+#define CATS_33_BIT			0x1
+#define CATS_33_BIT_SHIFT		31
+#endif
 
 #ifdef CONFIG_IOMMU_LPAE
 static const unsigned int LPAE_ENABLED = 1;
@@ -88,7 +114,6 @@ static void free_iommu_list(struct msm_iommu_test *iommu_test)
 }
 
 #ifdef CONFIG_OF_DEVICE
-
 static int parse_iommu_instance(struct msm_iommu_test *iommu_test,
 				struct device_node *iommu_node,
 				unsigned int iommu_idx)
@@ -353,40 +378,6 @@ static int create_domain(struct iommu_domain **domain)
 	return domain_id;
 }
 
-static int test_map_phys_range(struct iommu_domain *domain,
-			 unsigned long iova,
-			 phys_addr_t phys,
-			 unsigned long size,
-			 int cached)
-{
-	int ret;
-	struct scatterlist *sglist;
-	int prot = IOMMU_WRITE | IOMMU_READ;
-	prot |= cached ? IOMMU_CACHE : 0;
-
-	sglist = vmalloc(sizeof(*sglist));
-	if (!sglist) {
-		ret = -ENOMEM;
-		pr_err("Unable to allocate memory for sglist: %s\n", __func__);
-		goto out;
-	}
-
-	sg_init_table(sglist, 1);
-	sglist->length = size;
-	sglist->offset = 0;
-	sg_dma_address(sglist) = phys;
-
-	ret = iommu_map_range(domain, iova, sglist, size, prot);
-	if (ret) {
-		pr_err("%s: could not map %lx in domain %p\n",
-			__func__, iova, domain);
-	}
-
-	vfree(sglist);
-out:
-	return ret;
-}
-
 static int test_map_phys(struct iommu_domain *domain,
 			 unsigned long iova,
 			 phys_addr_t phys,
@@ -483,27 +474,6 @@ static int do_mapping_test(unsigned int i, unsigned int j, unsigned int k,
 	pa = iova;
 	size = SZ_64M;
 
-	/* Test using iommu_map_range */
-	pr_debug("Test iommu_map_range\n");
-	ret = test_map_phys_range(domain, iova, pa, size, 0);
-	if (ret) {
-		pr_err("%s: Failed to map VA 0x%x to PA %pa using map_range\n",
-			__func__, iova, &pa);
-		goto out;
-	}
-
-	pr_debug("VA2PA map range\n");
-	result_pa = iommu_iova_to_phys(domain, iova);
-	if (result_pa != pa) {
-		pr_err("%s: VA2PA FAILED for %s: PA: %pa expected PA: %pa using map_range\n",
-			__func__, ctx_name, &result_pa, &pa);
-		ret = -EIO;
-	}
-	iommu_unmap_range(domain, iova, size);
-
-	if (ret)
-		goto out;
-
 	/* Test using iommu_map */
 	pr_debug("Test iommu_map\n");
 	ret = test_map_phys(domain, iova, pa, size, 0);
@@ -527,48 +497,31 @@ out:
 static int do_map_range_test(struct iommu_domain *domain, const char *ctx_name)
 {
 	int ret;
-	struct sg_table *table;
-	struct scatterlist *sg;
 	int prot = IOMMU_WRITE | IOMMU_READ;
 	unsigned int num_pages_sizes = ARRAY_SIZE(MAP_SIZES);
 	unsigned int i;
 	unsigned int tot_size = 0;
-	unsigned int iova = MAP_SIZES[num_pages_sizes-1];
+	unsigned int start_iova, iova;
 	unsigned int result_pa;
 	phys_addr_t pa;
 
-	table = kzalloc(sizeof(struct sg_table), GFP_KERNEL);
-	if (!table) {
-		ret = -ENOMEM;
-		pr_err("%s: Unable to allocate sgtable\n", __func__);
-		goto out;
-	}
-
-	ret = sg_alloc_table(table, num_pages_sizes, GFP_KERNEL);
-	if (ret) {
-		pr_err("%s: Unable to allocate sglist\n", __func__);
-		goto free_table;
-	}
+	start_iova = iova = MAP_SIZES[num_pages_sizes-1];
 
 	pa = MAP_SIZES[num_pages_sizes-1];
-	sg = table->sgl;
 	for(i = 0; i < num_pages_sizes; ++i) {
-		sg->length = MAP_SIZES[num_pages_sizes-i-1];
-		sg->offset = 0;
-		sg_dma_address(sg) = pa;
-		sg = sg_next(sg);
-		tot_size += MAP_SIZES[num_pages_sizes-i-1];
+		ret = iommu_map(domain, iova, pa, MAP_SIZES[num_pages_sizes-i-1], prot);
+		if (ret) {
+			pr_err("%s: Could not map 0x%x (phys %pa) in domain %p\n",
+				__func__, iova, &pa, domain);
+			goto out;
+		}
+		iova += MAP_SIZES[num_pages_sizes-i-1];
 		pa += MAP_SIZES[num_pages_sizes-i-1];
-	}
-
-	ret = iommu_map_range(domain, iova, table->sgl, tot_size, prot);
-	if (ret) {
-		pr_err("%s: could not map 0x%x in domain %p\n",
-			__func__, iova, domain);
-		goto free_sglist;
+		tot_size += MAP_SIZES[num_pages_sizes-i-1];
 	}
 
 	pa = MAP_SIZES[num_pages_sizes-1];
+	iova = start_iova;
 	for(i = 0; i < num_pages_sizes; ++i) {
 		result_pa = iommu_iova_to_phys(domain, iova);
 		if (pa != result_pa) {
@@ -581,13 +534,8 @@ static int do_map_range_test(struct iommu_domain *domain, const char *ctx_name)
 		pa += MAP_SIZES[num_pages_sizes-i-1];
 	}
 
-	iova = MAP_SIZES[num_pages_sizes-1];
-	iommu_unmap_range(domain, iova, tot_size);
-free_sglist:
-	sg_free_table(table);
-free_table:
-	kfree(table);
 out:
+	iommu_unmap_range(domain, start_iova, tot_size);
 	return ret;
 }
 
@@ -617,8 +565,6 @@ static int do_various_mappings_test(struct iommu_domain *domain,
 				    const char *ctx_name)
 {
 	int ret;
-	struct sg_table *table;
-	struct scatterlist *sg;
 	int prot = IOMMU_WRITE | IOMMU_READ;
 	unsigned int num_pages_sizes = ARRAY_SIZE(MAPPING_SIZES);
 	unsigned int i;
@@ -626,21 +572,9 @@ static int do_various_mappings_test(struct iommu_domain *domain,
 	unsigned int tot_size = 0;
 	unsigned int iova;
 	unsigned int iova_list_len = ARRAY_SIZE(IOVA_LIST);
+	unsigned int iova_start;
 	unsigned int result_pa;
 	phys_addr_t pa;
-
-	table = kzalloc(sizeof(struct sg_table), GFP_KERNEL);
-	if (!table) {
-		ret = -ENOMEM;
-		pr_err("%s: Unable to allocate sgtable\n", __func__);
-		goto out;
-	}
-
-	ret = sg_alloc_table(table, num_pages_sizes, GFP_KERNEL);
-	if (ret) {
-		pr_err("%s: Unable to allocate sglist\n", __func__);
-		goto free_table;
-	}
 
 	/* Test corner case by mapping the last entry of the page table. */
 	iova = SZ_1G-SZ_4K;
@@ -650,26 +584,21 @@ static int do_various_mappings_test(struct iommu_domain *domain,
 
 	for (j = 0; j < iova_list_len; ++j) {
 		iova = IOVA_LIST[j];
-		pa = iova;
+		iova_start = pa = iova;
 		tot_size = 0;
-		sg = table->sgl;
 		for(i = 0; i < num_pages_sizes; ++i) {
-			sg->length = MAPPING_SIZES[i];
-			sg->offset = 0;
-			sg_dma_address(sg) = pa;
-			sg = sg_next(sg);
+			ret = iommu_map(domain, iova, pa, MAPPING_SIZES[i], prot);
+			if (ret) {
+				pr_err("%s: Could not map 0x%x (phys %pa) in domain %p\n",
+				__func__, iova, &pa, domain);
+				goto out;
+			}
 			tot_size += MAPPING_SIZES[i];
 			pa += MAPPING_SIZES[i];
+			iova += MAPPING_SIZES[i];
 		}
 
-		ret = iommu_map_range(domain, iova, table->sgl, tot_size, prot);
-		if (ret) {
-			pr_err("%s: could not map 0x%x in domain %p\n",
-				__func__, iova, domain);
-			goto free_sglist;
-		}
-
-		pa = iova;
+		iova = pa = iova_start;
 		for(i = 0; i < num_pages_sizes; ++i) {
 			result_pa = iommu_iova_to_phys(domain, iova);
 			if (pa != result_pa) {
@@ -683,13 +612,12 @@ static int do_various_mappings_test(struct iommu_domain *domain,
 		}
 
 		iova = IOVA_LIST[j];
-		iommu_unmap_range(domain, iova, tot_size);
-	}
-free_sglist:
-	sg_free_table(table);
-free_table:
-	kfree(table);
+
 out:
+		iommu_unmap_range(domain, iova_start, tot_size);
+		if (ret)
+			break;
+	}
 	return ret;
 }
 
@@ -977,24 +905,6 @@ out:
 	return ret;
 }
 
-void __iomem *smmu_local_base;
-#define SMMU_LOCAL_BASE			0x1EF0000
-#define SMMU_CATS_128_BIT_CTL_SEC	0x18
-#define SMMU_CATS_64_BIT_CTL_SEC	0x10
-#define CATS_128_BIT_ADDR_BASE		0x40000000
-#define CATS_64_BIT_ADDR_BASE		0x60000000
-
-#define ENABLE_CATS			0x1
-#define TBU_ID_SHIFT			0x1
-#define TBU_ID_MASK			0xF
-#define VA_REMAP_MASK			0xE0000000
-#define VA_REMAP_SHIFT			0x5
-#define VA_REMAP			0x1D
-#define ENABLE_CUSTOM_SID		0x1
-#define ENABLE_CUSTOM_SID_SHIFT		0x8
-#define CUSTOM_SID_SHIFT		0x9
-#define CUSTOM_SID_MASK			0x3FF
-
 static int cats_test(const struct msm_iommu_test *iommu_test,
 				struct test_iommu *tst_iommu)
 {
@@ -1013,12 +923,17 @@ static int cats_test(const struct msm_iommu_test *iommu_test,
 	unsigned long pattern;
 	phys_addr_t magic_phys;
 	phys_addr_t cats_phys;
-	u32 mux, iova;
+	u32 mux;
+	unsigned long iova;
+	void __iomem *smmu_local_base;
 	u32 *sids = NULL;
 	u32 *sid_masks = NULL;
+	struct target_struct target;
 
 	if (iommu_test->iommu_rev != 2)
 		goto out;
+
+	get_target(&target);
 
 	domain_id = create_domain(&domain);
         if (domain_id < 0) {
@@ -1062,7 +977,7 @@ static int cats_test(const struct msm_iommu_test *iommu_test,
 		goto unreg_dom;
 	}
 
-	smmu_local_base = ioremap((phys_addr_t)SMMU_LOCAL_BASE, SZ_64K);
+	smmu_local_base = ioremap((phys_addr_t)cats.phys_smmu_local_base, SZ_64K);
 
 	sids = ctx_drvdata->sids;
 	sid_masks = ctx_drvdata->sid_mask;
@@ -1093,36 +1008,49 @@ static int cats_test(const struct msm_iommu_test *iommu_test,
 	}
 
 	/* Any random VA to be used */
-	iova = 0x0abcd000;
 	for (i = 0; i < sid_list.count; i++) {
+#if defined(CONFIG_IOMMU_AARCH64)
+		if ((strcmp(target.name, "msm8976") &&
+		     (tst_iommu->cats_tbu_id & TBU_ID_MASK) == 0))
+			iova = 0x10abcd000;
+		else
+#endif
+			iova = 0x0abcd000;
+
 		for (j = 0; j < 15; j++) {
 			iova += (1 << 28);
 			ret = iommu_map(domain, iova, magic_phys, SZ_4K, prot);
 			if (ret) {
-				pr_err("%s: could not map 0x%u in domain %p\n",
+				pr_err("%s: could not map 0x%lu in domain %p\n",
 						__func__, iova, domain);
 				goto free_sid;
 			}
 
 			mux = 0;
 			mux |= ENABLE_CATS;
-			mux |= ((tst_iommu->cats_tbu_id & TBU_ID_MASK) << TBU_ID_SHIFT);
-			mux |= (((iova & VA_REMAP_MASK) >> VA_REMAP) << VA_REMAP_SHIFT);
-			mux |= (ENABLE_CUSTOM_SID << ENABLE_CUSTOM_SID_SHIFT);
-			mux |= ((sid_list.sids[i] & CUSTOM_SID_MASK) << CUSTOM_SID_SHIFT);
+			mux |= ((tst_iommu->cats_tbu_id & TBU_ID_MASK) << cats.tbu_id_shift);
+			mux |= (((iova & VA_REMAP_MASK) >> VA_REMAP) << cats.va_remap_shift);
+			mux |= (ENABLE_CUSTOM_SID << cats.enable_sid_shift);
+			mux |= ((sid_list.sids[i] & cats.sid_mask) << cats.sid_shift);
+
+#if defined(CONFIG_IOMMU_AARCH64)
+			if ((strcmp(target.name, "msm8976") &&
+			     (tst_iommu->cats_tbu_id & TBU_ID_MASK) == 0))
+				mux |= CATS_33_BIT << CATS_33_BIT_SHIFT;
+#endif
 
 			if (tst_iommu->is_mm_tbu) {
 				writel_relaxed(mux, smmu_local_base + SMMU_CATS_128_BIT_CTL_SEC);
 				pr_debug("CATS MUX value 0x%x written to 0x%x", mux,
-					SMMU_LOCAL_BASE + SMMU_CATS_128_BIT_CTL_SEC);
+					cats.phys_smmu_local_base + SMMU_CATS_128_BIT_CTL_SEC);
 
-				cats_phys = (iova & 0x1FFFFFFF) + CATS_128_BIT_ADDR_BASE;
+				cats_phys = (iova & ~VA_REMAP_MASK) + cats.cats_128_bit_base_addr;
 			} else {
 				writel_relaxed(mux, smmu_local_base + SMMU_CATS_64_BIT_CTL_SEC);
 				pr_debug("CATS MUX value 0x%x written to 0x%x", mux,
-					SMMU_LOCAL_BASE + SMMU_CATS_64_BIT_CTL_SEC);
+					cats.phys_smmu_local_base + SMMU_CATS_64_BIT_CTL_SEC);
 
-				cats_phys = (iova & 0x1FFFFFFF) + CATS_64_BIT_ADDR_BASE;
+				cats_phys = (iova & ~VA_REMAP_MASK) + cats.cats_64_bit_base_addr;
 			}
 			mb();
 
@@ -1407,6 +1335,15 @@ static long iommu_test_ioctl(struct file *file, unsigned cmd, unsigned long arg)
 	{
 		get_target(&target);
 		if (copy_to_user((void __user *)arg, &target, sizeof(target)))
+			ret = -EFAULT;
+		else
+			ret = 0;
+		break;
+	}
+	case IOC_IOMMU_SET_CONFIG:
+	{
+		if (copy_from_user(&cats, (void __user *)arg,
+				sizeof(struct cats_reg)))
 			ret = -EFAULT;
 		else
 			ret = 0;
