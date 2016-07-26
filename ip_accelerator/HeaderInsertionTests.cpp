@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2014-2015, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2014-2016, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -114,6 +114,7 @@ public:
 
 	bool Teardown()
 	{
+		m_HeaderInsertion.Reset();// resetting this component will reset both Routing and Filtering tables.
 		m_producer.Close();
 		m_Consumer1.Close();
 		m_Consumer2.Close();
@@ -789,8 +790,84 @@ private:
 	size_t m_nHeadertoAddSize;
 };
 
+class IPAHeaderInsertionTest005: public IPAHeaderInsertionTestFixture {
+public:
+	IPAHeaderInsertionTest005() {
+		m_name = "IPAHeaderInsertionTest005";
+		m_description =
+		"Header Insertion Test 005 - Test Multiple RMNet Header Insertion\
+		- Stress test - Generate and commit multiple header Insertion";
+		Register(*this);
+		uint8_t aRMNetHeader[6] = { 0x01, 0x02, 0x03, 0x04, 0x05, 0x06};
+		m_nHeadertoAddSize = sizeof(aRMNetHeader);
+		memcpy(m_aHeadertoAdd, aRMNetHeader, m_nHeadertoAddSize);
+	}
+
+	// Test Description:
+	// 1. Generate and commit single bypass routing table.
+	virtual bool AddRules() {
+		m_eIP = IPA_IP_v4;
+		bool bRetVal = true;
+		struct ipa_ioc_get_hdr sRetHeader;
+		char Name[] = "IEEE802_3\0";
+
+		memset(&sRetHeader, 0, sizeof(sRetHeader));
+		strlcpy (sRetHeader.name, Name, sizeof(sRetHeader.name));
+		LOG_MSG_STACK("Entering Function");
+		// Create Header:
+		// Allocate Memory, populate it, and add in to the Header Insertion.
+		struct ipa_ioc_add_hdr * pHeaderDescriptor = NULL;
+		pHeaderDescriptor = (struct ipa_ioc_add_hdr *) calloc(1,
+				sizeof(struct ipa_ioc_add_hdr)
+						+ 1 * sizeof(struct ipa_hdr_add));
+		if (!pHeaderDescriptor) {
+			LOG_MSG_ERROR("calloc failed to allocate pHeaderDescriptor");
+			bRetVal = false;
+			goto bail;
+		}
+		pHeaderDescriptor->commit = true;
+		pHeaderDescriptor->num_hdrs = 1;
+		strlcpy(pHeaderDescriptor->hdr[0].name, sRetHeader.name, sizeof(pHeaderDescriptor->hdr[0].name));
+		memcpy(pHeaderDescriptor->hdr[0].hdr, m_aHeadertoAdd,
+				m_nHeadertoAddSize); //Header's Data
+		pHeaderDescriptor->hdr[0].hdr_len = m_nHeadertoAddSize;
+		pHeaderDescriptor->hdr[0].hdr_hdl = -1; //Return Value
+		pHeaderDescriptor->hdr[0].is_partial = false;
+		pHeaderDescriptor->hdr[0].status = -1; // Return Parameter
+		strlcpy(sRetHeader.name, pHeaderDescriptor->hdr[0].name, sizeof(sRetHeader.name));
+
+		// stress test to check if the target crashes, failure is expected before reaching 500
+		for (int i = 0; i < 500; i++) {
+			if (!m_HeaderInsertion.AddHeader(pHeaderDescriptor))
+			{
+				LOG_MSG_ERROR("m_HeaderInsertion.AddHeader(pHeaderDescriptor) Failed on %d iteration.\n",i);
+				goto bail;
+			}
+		}
+
+	bail:
+		Free(pHeaderDescriptor);
+		LOG_MSG_STACK(
+				"Leaving Function (Returning %s)", bRetVal?"True":"False");
+		return bRetVal;
+	} // AddRules()
+
+	virtual bool ModifyPackets() {
+		// This test doesn't modify the original IP Packet.
+		return true;
+	} // ModifyPacktes ()
+
+	virtual bool TestLogic() {
+		return true;
+	}
+private:
+	uint8_t m_aHeadertoAdd[MAX_HEADER_SIZE];
+	size_t m_nHeadertoAddSize;
+};
+
 static IPAHeaderInsertionTest001 ipaHeaderInsertionTest001;
 static IPAHeaderInsertionTest002 ipaHeaderInsertionTest002;
 static IPAHeaderInsertionTest003 ipaHeaderInsertionTest003;
 static IPAHeaderInsertionTest004 ipaHeaderInsertionTest004;
+static IPAHeaderInsertionTest005 ipaHeaderInsertionTest005;
 

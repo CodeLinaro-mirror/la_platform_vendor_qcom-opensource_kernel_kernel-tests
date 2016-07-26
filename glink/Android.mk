@@ -1,7 +1,13 @@
+ifneq ($(wildcard kernel/msm-*),)
+KERNEL_PATH := kernel/msm-*
+else
+KERNEL_PATH := kernel
+endif
+
 ifneq (,$(filter $(QCOM_BOARD_PLATFORMS),$(TARGET_BOARD_PLATFORM)))
 ifneq (,$(filter arm aarch64 arm64, $(TARGET_ARCH)))
-ifneq ($(wildcard kernel/include/soc/qcom/glink.h),)
-ifneq ($(wildcard kernel/include/soc/qcom/tracer_pkt.h),)
+ifneq ($(wildcard $(KERNEL_PATH)/include/soc/qcom/glink.h),)
+ifneq ($(wildcard $(KERNEL_PATH)/include/soc/qcom/tracer_pkt.h),)
 LOCAL_PATH := $(call my-dir)
 
 # the dlkm
