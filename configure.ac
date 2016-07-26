@@ -179,6 +179,9 @@ ENABLE_KERNEL_TEST([spinlock],[include the spinlock test (default=yes)])
 # qrng
 ENABLE_KERNEL_TEST([qrng],[include the qrng test (default=yes)])
 
+# qcedev
+ENABLE_KERNEL_TEST([qcedev],[include the qcedev test (default=yes)])
+
 AC_SUBST([CFLAGS])
 AC_SUBST([CC])
 
@@ -215,5 +218,6 @@ AC_CONFIG_FILES([
 	glink/Makefile
 	spinlock/Makefile
 	qrng/Makefile
+	qcedev/Makefile
 	])
 AC_OUTPUT
