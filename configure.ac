@@ -1,7 +1,6 @@
 AC_PREREQ(2.64)
 
 AC_INIT([kernel-tests],[1.0.0])
-AM_INIT_AUTOMAKE([-Wall -Werror gnu foreign])
 m4_ifdef([AM_PROG_AR], [AM_INIT_AUTOMAKE([-Wall -Werror gnu foreign -Wno-extra-portability -Wno-portability])])
 
 AM_MAINTAINER_MODE
@@ -18,6 +17,12 @@ AC_PROG_CPP
 AC_PROG_INSTALL
 AC_PROG_MAKE_SET
 AC_PROG_CXX
+
+AC_ARG_WITH(kflags,
+	AS_HELP_STRING([--with-kflags=VAL],
+		[Additional Kernel flags to be passed]),
+	[KERNEL_FLAGS=$withval])
+AC_SUBST(KERNEL_FLAGS)
 
 AC_ARG_WITH(sanitized-headers,
 	AS_HELP_STRING([--with-sanitized-headers=DIR],
