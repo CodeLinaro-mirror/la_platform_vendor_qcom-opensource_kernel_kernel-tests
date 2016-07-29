@@ -24,6 +24,12 @@ PKG_CHECK_MODULES([LIBXML], [libxml-2.0],
 AC_SUBST([LIBXML_CFLAGS])
 AC_SUBST([LIBXML_LIBS])
 
+AC_ARG_WITH(kflags,
+	AS_HELP_STRING([--with-kflags=VAL],
+		[Additional Kernel flags to be passed]),
+	[KERNEL_FLAGS=$withval])
+AC_SUBST(KERNEL_FLAGS)
+
 AC_ARG_WITH(sanitized-headers,
 	AS_HELP_STRING([--with-sanitized-headers=DIR],
 		[Specify the location of the sanitized Linux headers]),
