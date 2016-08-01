@@ -1194,6 +1194,7 @@ int connect_ipa_to_apps(struct test_endpoint_sys *rx_ep,
 
 	if (ipa_test->ipa_transport == IPA_TRANSPORT_TYPE_GSI) {
 		dma_addr_t dma_addr;
+		struct ipa_gsi_ep_config *gsi_ep_config;
 
 		memset(&rx_ep->gsi_evt_ring_props, 0, sizeof(rx_ep->gsi_evt_ring_props));
 		rx_ep->gsi_evt_ring_props.intf = GSI_EVT_CHTYPE_GPI_EV;
@@ -1221,11 +1222,17 @@ int connect_ipa_to_apps(struct test_endpoint_sys *rx_ep,
 			return -EFAULT;
 		}
 
-		memset(&rx_ep->gsi_channel_props, 0, sizeof(rx_ep->gsi_channel_props));
+		memset(&rx_ep->gsi_channel_props, 0,
+			sizeof(rx_ep->gsi_channel_props));
 		rx_ep->gsi_channel_props.prot = GSI_CHAN_PROT_GPI;
 		rx_ep->gsi_channel_props.dir = GSI_CHAN_DIR_FROM_GSI;
+		gsi_ep_config = ipa_get_gsi_ep_info(pipe_index);
+		if (!gsi_ep_config) {
+			pr_err("invalid gsi_ep_config\n");
+			return -EFAULT;
+		}
 		rx_ep->gsi_channel_props.ch_id =
-			ipa_get_gsi_ep_info(pipe_index)->ipa_gsi_chan_num;
+			gsi_ep_config->ipa_gsi_chan_num;
 		rx_ep->gsi_channel_props.evt_ring_hdl = rx_ep->gsi_evt_ring_hdl;
 		rx_ep->gsi_channel_props.re_size = GSI_CHAN_RE_SIZE_16B;
 
@@ -1350,6 +1357,7 @@ int connect_apps_to_ipa(struct test_endpoint_sys *tx_ep,
 
 	if (ipa_test->ipa_transport == IPA_TRANSPORT_TYPE_GSI) {
 		dma_addr_t dma_addr;
+		struct ipa_gsi_ep_config *gsi_ep_config;
 
 		memset(&tx_ep->gsi_evt_ring_props, 0, sizeof(tx_ep->gsi_evt_ring_props));
 		tx_ep->gsi_evt_ring_props.intf = GSI_EVT_CHTYPE_GPI_EV;
@@ -1380,8 +1388,13 @@ int connect_apps_to_ipa(struct test_endpoint_sys *tx_ep,
 		memset(&tx_ep->gsi_channel_props, 0, sizeof(tx_ep->gsi_channel_props));
 		tx_ep->gsi_channel_props.prot = GSI_CHAN_PROT_GPI;
 		tx_ep->gsi_channel_props.dir = GSI_CHAN_DIR_TO_GSI;
+		gsi_ep_config = ipa_get_gsi_ep_info(pipe_index);
+		if (!gsi_ep_config) {
+			pr_err("invalid gsi_ep_config\n");
+			return -EFAULT;
+		}
 		tx_ep->gsi_channel_props.ch_id =
-			ipa_get_gsi_ep_info(pipe_index)->ipa_gsi_chan_num;
+			gsi_ep_config->ipa_gsi_chan_num;
 		tx_ep->gsi_channel_props.evt_ring_hdl = tx_ep->gsi_evt_ring_hdl;
 		tx_ep->gsi_channel_props.re_size = GSI_CHAN_RE_SIZE_16B;
 
@@ -5230,7 +5243,7 @@ static int handle_reg_suspend_handler(unsigned long ioctl_arg)
 	}
 
 	if (reg_data.reg) {
-		if (reg_data.DevNum > (MAX_CHANNEL_DEVS / 2))
+		if (reg_data.DevNum >= (MAX_CHANNEL_DEVS / 2))
 		{
 			res = -ENXIO;
 			pr_err("DevNum is incorrect %d\n", reg_data.DevNum);
