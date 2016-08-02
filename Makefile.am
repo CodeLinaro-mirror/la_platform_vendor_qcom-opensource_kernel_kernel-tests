@@ -76,5 +76,8 @@ endif
 if USEQRNG
 BUILD_TEST += qrng
 endif
+if USEQCEDEV
+BUILD_TEST += qcedev
+endif
 SUBDIRS = $(BUILD_TEST)
 
