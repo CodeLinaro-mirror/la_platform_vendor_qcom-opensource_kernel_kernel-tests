@@ -39,6 +39,9 @@ endif
 if USEGLINK
 BUILD_TEST += glink
 endif
+if USESPCOM
+BUILD_TEST += spcom
+endif
 if USEPAGE_NOM
 BUILD_TEST += page-nom
 endif

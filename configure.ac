@@ -188,6 +188,9 @@ ENABLE_KERNEL_TEST([qrng],[include the qrng test (default=yes)])
 # qcedev
 ENABLE_KERNEL_TEST([qcedev],[include the qcedev test (default=yes)])
 
+# spcom
+ENABLE_KERNEL_TEST([spcom],[include the spcom test (default=yes)])
+
 AC_SUBST([CFLAGS])
 AC_SUBST([CC])
 
@@ -225,5 +228,6 @@ AC_CONFIG_FILES([
 	spinlock/Makefile
 	qrng/Makefile
 	qcedev/Makefile
+	spcom/Makefile
 	])
 AC_OUTPUT
