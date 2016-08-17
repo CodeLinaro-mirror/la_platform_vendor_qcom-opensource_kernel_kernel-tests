@@ -63,7 +63,7 @@ spinlock_test_init(){
 	fi
 
 	if [ ! -d  /lib/modules/$(uname -r) ]; then
-		mount -o rw, remount /
+		mount -o rw,remount /
 		mkdir -p /lib/modules/$(uname -r)
 		return $?
 	fi
