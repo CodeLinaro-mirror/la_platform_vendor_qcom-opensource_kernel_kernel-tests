@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# Copyright (c) 2013, The Linux Foundation. All rights reserved.
+# Copyright (c) 2013, 2016 The Linux Foundation. All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
 # modification, are permitted provided that the following conditions are
@@ -40,39 +40,31 @@ mount -t debugfs nodev $debugfs 2>/dev/null
 echo 0 > $debugfs"/tracing/events/enable"
 #make etr current trace sink
 echo 1 > $tmcetrpath"/curr_sink"
+echo "sg" > $tmcetrpath"/mem_type"
+echo 1  > $debugfs"/tracing/events/enable"
+echo 1 > $debugfs"/tracing/tracing_on"
 stm_enable
 #disable hwevents when stm is enabled
 echo 0 > $stm_hwevent
-echo "stm-dump" > "/dev/coresight-stm"
+echo "stm-dump-sg" > "/dev/coresight-stm"
 stm_disable
 if [ ! -d "/data/coresight-test" ]
 then
         mkdir -p "/data/coresight-test"
 fi
-cat "/dev/coresight-tmc-etr" > "/data/coresight-test/stm_etr.bin"
-chmod a+x "/data/coresight-test/stm_etr.bin"
-hexdump -ve '1/1 "%.2X"' "/data/coresight-test/stm_etr.bin" > "/data/coresight-test/stm_etr.txt"
-brk=0
-skip=0
-size=0
-while [ $brk -eq 0 ]
-do
-        dd if="/data/coresight-test/stm_etr.txt" bs=1 skip=$skip count=16 of="/data/coresight-test/stm_etr.out" 2> /dev/null
-        if grep '0\{16\}' "/data/coresight-test/stm_etr.out" > /dev/null
-        then
-                brk=1
-        else
-                size=$(( size + 16 ))
-        fi
-        skip=$(( skip + 16 ))
-done
-if [ $size -gt 64 ]
-then
-        echo "PASS: STM ETR dump test"
-else
-        echo "FAIL: STM ETR dump test"
-fi
-rm -r "/data/coresight-test"
+cat "/dev/coresight-tmc-etr" > "/data/coresight-test/stm_etr_sg.bin"
+
+echo 0 > $debugfs"/tracing/events/enable"
+#make etr current trace sink
+echo "contig" > $tmcetrpath"/mem_type"
+echo 1  > $debugfs"/tracing/events/enable"
+echo 1 > $debugfs"/tracing/tracing_on"
+stm_enable
+#disable hwevents when stm is enabled
+echo 0 > $stm_hwevent
+echo "stm-dump-contig" > "/dev/coresight-stm"
+stm_disable
+cat "/dev/coresight-tmc-etr" > "/data/coresight-test/stm_etr_contig.bin"
 umount  "/sys/kernel/debug" 2>/dev/null
 echo "-----Coresight ETR Dump Test for STM Complete-----"
 echo "--------------------------------------------------"

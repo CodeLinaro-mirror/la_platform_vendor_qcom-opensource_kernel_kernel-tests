@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2014-2015, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2014-2016, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -235,7 +235,7 @@ public:
 //		char * p = recievedBuffer;
 		size_t j;
 		for(j = 0; j < m_sendSize; j++)
-		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - (3*j + 1), " %02X", send[j]);
+			snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - (3*j + 1), " %02X", send[j]);
 		for(j = 0; j < receivedSize; j++)
 //			recievedBuffer += sprintf(recievedBuffer, "%02X", rxBuff1[i]);
 		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - (3*j + 1), " %02X", rxBuff1[j]);
@@ -1799,21 +1799,27 @@ public:
 		size_t j;
 
 		for(j = 0; j < m_sendSize; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer[j]);
 		for(j = 0; j < receivedSize; j++)
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff1[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff1[j]);
 		printf("Expected Value1 (%zu)\n%s\n, Received Value1(%zu)\n%s\n",m_sendSize,SentBuffer,receivedSize,recievedBuffer);
 
 		for(j = 0; j < m_sendSize2; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer2[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer2[j]);
 		for(j = 0; j < receivedSize2; j++)
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff2[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff2[j]);
 		printf("Expected Value2 (%zu)\n%s\n, Received Value2(%zu)\n%s\n",m_sendSize2,SentBuffer,receivedSize2,recievedBuffer);
 
 		for(j = 0; j < m_sendSize3; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer3[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer3[j]);
 		for(j = 0; j < receivedSize3; j++)
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff3[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff3[j]);
 		printf("Expected Value3 (%zu)\n%s\n, Received Value3(%zu)\n%s\n",m_sendSize3,SentBuffer,receivedSize3,recievedBuffer);
 
 		delete[] rxBuff1;
@@ -1998,21 +2004,27 @@ public:
 		size_t j;
 
 		for(j = 0; j < m_sendSize; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer[j]);
 		for(j = 0; j < receivedSize; j++)
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff1[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff1[j]);
 		printf("Expected Value1 (%zu)\n%s\n, Received Value1(%zu)\n%s\n",m_sendSize,SentBuffer,receivedSize,recievedBuffer);
 
 		for(j = 0; j < m_sendSize2; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer2[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer2[j]);
 		for(j = 0; j < receivedSize2; j++)
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff2[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff2[j]);
 		printf("Expected Value2 (%zu)\n%s\n, Received Value2(%zu)\n%s\n",m_sendSize2,SentBuffer,receivedSize2,recievedBuffer);
 
 		for(j = 0; j < m_sendSize3; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer3[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer3[j]);
 		for(j = 0; j < receivedSize3; j++)
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff3[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff3[j]);
 		printf("Expected Value3 (%zu)\n%s\n, Received Value3(%zu)\n%s\n",m_sendSize3,SentBuffer,receivedSize3,recievedBuffer);
 
 		delete[] rxBuff1;
@@ -2203,21 +2215,27 @@ public:
 		size_t j;
 
 		for(j = 0; j < m_sendSize; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer[j]);
 		for(j = 0; j < receivedSize; j++)
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff1[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff1[j]);
 		printf("Expected Value1 (%zu)\n%s\n, Received Value1(%zu)\n%s\n",m_sendSize,SentBuffer,receivedSize,recievedBuffer);
 
 		for(j = 0; j < m_sendSize2; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer2[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer2[j]);
 		for(j = 0; j < receivedSize2; j++)
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff2[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff2[j]);
 		printf("Expected Value2 (%zu)\n%s\n, Received Value2(%zu)\n%s\n",m_sendSize2,SentBuffer,receivedSize2,recievedBuffer);
 
 		for(j = 0; j < m_sendSize3; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer3[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer3[j]);
 		for(j = 0; j < receivedSize3; j++)
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff3[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff3[j]);
 		printf("Expected Value3 (%zu)\n%s\n, Received Value3(%zu)\n%s\n",m_sendSize3,SentBuffer,receivedSize3,recievedBuffer);
 
 		delete[] rxBuff1;
@@ -2409,21 +2427,27 @@ public:
 		size_t j;
 
 		for(j = 0; j < m_sendSize; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer[j]);
 		for(j = 0; j < receivedSize; j++)
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff1[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff1[j]);
 		printf("Expected Value1 (%zu)\n%s\n, Received Value1(%zu)\n%s\n",m_sendSize,SentBuffer,receivedSize,recievedBuffer);
 
 		for(j = 0; j < m_sendSize2; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer2[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer2[j]);
 		for(j = 0; j < receivedSize2; j++)
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff2[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff2[j]);
 		printf("Expected Value2 (%zu)\n%s\n, Received Value2(%zu)\n%s\n",m_sendSize2,SentBuffer,receivedSize2,recievedBuffer);
 
 		for(j = 0; j < m_sendSize3; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer3[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer3[j]);
 		for(j = 0; j < receivedSize3; j++)
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff3[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff3[j]);
 		printf("Expected Value3 (%zu)\n%s\n, Received Value3(%zu)\n%s\n",m_sendSize3,SentBuffer,receivedSize3,recievedBuffer);
 
 		delete[] rxBuff1;
@@ -2481,7 +2505,7 @@ public:
 		rt_rule->commit = 1;
 		rt_rule->num_rules = NUM_RULES;
 		rt_rule->ip = IPA_IP_v4;
-		strcpy(rt_rule->rt_tbl_name, "LAN");
+		strlcpy(rt_rule->rt_tbl_name, "LAN", sizeof(rt_rule->rt_tbl_name));
 
 		rt_rule_entry = &rt_rule->rules[0];
 		rt_rule_entry->at_rear = 1;
@@ -2611,21 +2635,27 @@ public:
 		size_t j;
 
 		for(j = 0; j < m_sendSize; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer[j]);
 		for(j = 0; j < receivedSize; j++)
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff1[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff1[j]);
 		printf("Expected Value1 (%zu)\n%s\n, Received Value1(%zu)\n%s\n",m_sendSize,SentBuffer,receivedSize,recievedBuffer);
 
 		for(j = 0; j < m_sendSize2; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer2[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer2[j]);
 		for(j = 0; j < receivedSize2; j++)
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff2[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff2[j]);
 		printf("Expected Value2 (%zu)\n%s\n, Received Value2(%zu)\n%s\n",m_sendSize2,SentBuffer,receivedSize2,recievedBuffer);
 
 		for(j = 0; j < m_sendSize3; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer3[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer3[j]);
 		for(j = 0; j < receivedSize3; j++)
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff3[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff3[j]);
 		printf("Expected Value3 (%zu)\n%s\n, Received Value3(%zu)\n%s\n",m_sendSize3,SentBuffer,receivedSize3,recievedBuffer);
 
 		delete[] rxBuff1;
@@ -2683,7 +2713,7 @@ public:
 		rt_rule->commit = 1;
 		rt_rule->num_rules = NUM_RULES;
 		rt_rule->ip = IPA_IP_v4;
-		strcpy(rt_rule->rt_tbl_name, "LAN");
+		strlcpy(rt_rule->rt_tbl_name, "LAN", sizeof(rt_rule->rt_tbl_name));
 
 		rt_rule_entry = &rt_rule->rules[0];
 		rt_rule_entry->at_rear = 1;
@@ -2812,21 +2842,27 @@ public:
 		size_t j;
 
 		for(j = 0; j < m_sendSize; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer[j]);
 		for(j = 0; j < receivedSize; j++)
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff1[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff1[j]);
 		printf("Expected Value1 (%zu)\n%s\n, Received Value1(%zu)\n%s\n",m_sendSize,SentBuffer,receivedSize,recievedBuffer);
 
 		for(j = 0; j < m_sendSize2; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer2[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer2[j]);
 		for(j = 0; j < receivedSize2; j++)
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff2[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff2[j]);
 		printf("Expected Value2 (%zu)\n%s\n, Received Value2(%zu)\n%s\n",m_sendSize2,SentBuffer,receivedSize2,recievedBuffer);
 
 		for(j = 0; j < m_sendSize3; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer3[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer3[j]);
 		for(j = 0; j < receivedSize3; j++)
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff3[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff3[j]);
 		printf("Expected Value3 (%zu)\n%s\n, Received Value3(%zu)\n%s\n",m_sendSize3,SentBuffer,receivedSize3,recievedBuffer);
 
 		delete[] rxBuff1;
@@ -2879,7 +2915,7 @@ public:
 		rt_rule->commit = 1;
 		rt_rule->num_rules = NUM_RULES;
 		rt_rule->ip = IPA_IP_v4;
-		strcpy(rt_rule->rt_tbl_name, "LAN");
+		strlcpy(rt_rule->rt_tbl_name, "LAN", sizeof(rt_rule->rt_tbl_name));
 
 		rt_rule_entry = &rt_rule->rules[0];
 		rt_rule_entry->at_rear = 1;
@@ -3005,21 +3041,27 @@ public:
 		size_t j;
 
 		for(j = 0; j < m_sendSize; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer[j]);
 		for(j = 0; j < receivedSize; j++)
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff1[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff1[j]);
 		printf("Expected Value1 (%zu)\n%s\n, Received Value1(%zu)\n%s\n",m_sendSize,SentBuffer,receivedSize,recievedBuffer);
 
 		for(j = 0; j < m_sendSize2; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer2[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer2[j]);
 		for(j = 0; j < receivedSize2; j++)
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff2[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff2[j]);
 		printf("Expected Value2 (%zu)\n%s\n, Received Value2(%zu)\n%s\n",m_sendSize2,SentBuffer,receivedSize2,recievedBuffer);
 
 		for(j = 0; j < m_sendSize3; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer3[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer3[j]);
 		for(j = 0; j < receivedSize3; j++)
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff3[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff3[j]);
 		printf("Expected Value3 (%zu)\n%s\n, Received Value3(%zu)\n%s\n",m_sendSize3,SentBuffer,receivedSize3,recievedBuffer);
 
 		delete[] rxBuff1;
@@ -3072,9 +3114,11 @@ public:
 		char SentBuffer[256] = {0};
 		size_t j;
 		for(j = 0; j < m_sendSize; j++)
-		    sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer[j]);
+		    snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer[j]);
 		for(j = 0; j < receivedSize; j++)
-		    sprintf(&recievedBuffer[3*j], " %02X", rxBuff1[j]);
+		    snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff1[j]);
 		printf("Expected Value1 (%zu)\n%s\n, Received Value1(%zu)\n%s\n",m_sendSize,SentBuffer,receivedSize,recievedBuffer);
 
 		delete[] rxBuff1;
@@ -3972,7 +4016,7 @@ public:
 		rt_rule->commit = 1;
 		rt_rule->num_rules = NUM_RULES;
 		rt_rule->ip = IPA_IP_v6;
-		strcpy(rt_rule->rt_tbl_name, "LAN");
+		strlcpy(rt_rule->rt_tbl_name, "LAN", sizeof(rt_rule->rt_tbl_name));
 
 		rt_rule_entry = &rt_rule->rules[0];
 		rt_rule_entry->at_rear = 1;
@@ -4124,7 +4168,7 @@ public:
 		rt_rule->commit = 1;
 		rt_rule->num_rules = NUM_RULES;
 		rt_rule->ip = IPA_IP_v6;
-		strcpy(rt_rule->rt_tbl_name, "LAN");
+		strlcpy(rt_rule->rt_tbl_name, "LAN", sizeof(rt_rule->rt_tbl_name));
 
 		rt_rule_entry = &rt_rule->rules[0];
 		rt_rule_entry->at_rear = 1;

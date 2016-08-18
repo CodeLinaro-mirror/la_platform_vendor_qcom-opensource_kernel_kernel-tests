@@ -24,6 +24,12 @@ PKG_CHECK_MODULES([LIBXML], [libxml-2.0],
 AC_SUBST([LIBXML_CFLAGS])
 AC_SUBST([LIBXML_LIBS])
 
+AC_ARG_WITH(kflags,
+	AS_HELP_STRING([--with-kflags=VAL],
+		[Additional Kernel flags to be passed]),
+	[KERNEL_FLAGS=$withval])
+AC_SUBST(KERNEL_FLAGS)
+
 AC_ARG_WITH(sanitized-headers,
 	AS_HELP_STRING([--with-sanitized-headers=DIR],
 		[Specify the location of the sanitized Linux headers]),
@@ -179,6 +185,12 @@ ENABLE_KERNEL_TEST([spinlock],[include the spinlock test (default=yes)])
 # qrng
 ENABLE_KERNEL_TEST([qrng],[include the qrng test (default=yes)])
 
+# qcedev
+ENABLE_KERNEL_TEST([qcedev],[include the qcedev test (default=yes)])
+
+# spcom
+ENABLE_KERNEL_TEST([spcom],[include the spcom test (default=yes)])
+
 AC_SUBST([CFLAGS])
 AC_SUBST([CC])
 
@@ -215,5 +227,7 @@ AC_CONFIG_FILES([
 	glink/Makefile
 	spinlock/Makefile
 	qrng/Makefile
+	qcedev/Makefile
+	spcom/Makefile
 	])
 AC_OUTPUT

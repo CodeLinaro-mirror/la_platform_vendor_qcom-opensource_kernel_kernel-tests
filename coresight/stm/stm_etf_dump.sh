@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# Copyright (c) 2013, The Linux Foundation. All rights reserved.
+# Copyright (c) 2013, 2016 The Linux Foundation. All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
 # modification, are permitted provided that the following conditions are
@@ -50,29 +50,6 @@ then
         mkdir -p "/data/coresight-test"
 fi
 cat "/dev/coresight-tmc-etf" > "/data/coresight-test/stm_etf.bin"
-chmod a+x "/data/coresight-test/stm_etf.bin"
-hexdump -ve '1/1 "%.2X"' "/data/coresight-test/stm_etf.bin" > "/data/coresight-test/stm_etf.txt"
-brk=0
-skip=0
-size=0
-while [ $brk -eq 0 ]
-do
-        dd if="/data/coresight-test/stm_etf.txt" bs=1 skip=$skip count=16 of="/data/coresight-test/stm_etf.out" 2> /dev/null
-        if grep '0\{16\}' "/data/coresight-test/stm_etf.out" > /dev/null
-        then
-                brk=1
-        else
-                size=$(( size + 16 ))
-        fi
-        skip=$(( skip + 16 ))
-done
-if [ $size -gt 64 ]
-then
-        echo "PASS: STM ETF dump test"
-else
-        echo "FAIL: STM ETF dump test"
-fi
-rm -r "/data/coresight-test"
 umount  "/sys/kernel/debug" 2>/dev/null
 echo "-----Coresight ETF Dump Test for STM Complete-----"
 echo "--------------------------------------------------"
