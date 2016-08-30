@@ -127,6 +127,7 @@ static void vmstat_init(void)
 	ssize_t read;
 	char *line = NULL;
 	char *tok;
+	char *saveptr;
 	size_t tok_len;
 	size_t len = 0;
 	int i = 0;
@@ -144,12 +145,12 @@ static void vmstat_init(void)
 	rewind(fp);
 
 	while ((read = getline(&line, &len, fp)) != -1) {
-		tok = strtok(line, " ");
+		tok = strtok_r(line, " ", &saveptr);
 		if (!tok)
 			continue;
 		tok_len = strlen(tok);
 		MALLOC(char *, vmstat_strings[i], tok_len);
-		strncpy(vmstat_strings[i], tok, tok_len);
+		STRNCPY_SAFE(vmstat_strings[i], tok, tok_len);
 		i++;
 	}
 
@@ -176,6 +177,7 @@ static long *get_vmstat(void)
 	size_t len;
 	long *v;
 	char *tok;
+	char *saveptr;
 	int i = 0;
 
 	MALLOC(long *, v, sizeof(long) * vmstat_depth);
@@ -186,8 +188,8 @@ static long *get_vmstat(void)
 		err(1, "opening vmstat failed");
 
 	while ((read = getline(&line, &len, fp)) != -1) {
-		strtok(line, " ");
-		tok = strtok(NULL, " ");
+		strtok_r(line, " ", &saveptr);
+		tok = strtok_r(NULL, " ", &saveptr);
 		if (!tok)
 			continue;
 		v[i++] = strtol(tok, NULL, 0);
@@ -336,7 +338,8 @@ pid_t write_file_forever(int writers)
 
 	memset(buf, 0xff, oz);
 
-	if (0 > sprintf(file, "%s/S-%d.kpi", file_dir, getpid()))
+	if (0 > snprintf(file, MAX_FILE_NAME_SIZE,
+			"%s/S-%d.kpi", file_dir, getpid()))
 		err(1, "sprintf failed");
 
 restart:
