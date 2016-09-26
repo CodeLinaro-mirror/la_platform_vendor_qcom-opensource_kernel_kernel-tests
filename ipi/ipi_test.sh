@@ -25,10 +25,6 @@
 # OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
 # IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-
-
-testpath=/data/kernel-tests
-
 if [ -d /system/lib/modules/ ]; then
 	modpath=/system/lib/modules
 else
@@ -38,12 +34,18 @@ fi
 # Mount debugfs
 mount -t debugfs nodev /sys/kernel/debug 2>/dev/null
 
-core_ctl_mod_name=core_ctl
-core_ctl_mod=/system/lib/modules/core_ctl.ko
-core_ctl=0
+CPUHOTPLUG_DIR="/sys/devices/system/cpu"
+CORECTL_MODULE="/system/lib/modules/core_ctl.ko"
+CORECTL_PRESENT=$(lsmod | grep core_ctl)
+sys_core_ctl0="$CPUHOTPLUG_DIR/cpu0/core_ctl/disable"
+sys_core_ctl4="$CPUHOTPLUG_DIR/cpu4/core_ctl/disable"
+core_ctl_config="none"
+
+get_num_cpu(){
+num_cpu=`ls $CPUHOTPLUG_DIR | grep "cpu[0-9]" | wc -l`
+}
 
 ipi_test_mod=${modpath}/ipi_test_module.ko
-ipi_test_module_name=ipi_test_module
 ipi_test_iter="/sys/kernel/debug/ipi_test/iteration"
 ipi_test_result="/sys/kernel/debug/ipi_test/result"
 ipi_test_start="/sys/kernel/debug/ipi_test/start"
@@ -98,52 +100,112 @@ do
 	esac
 done
 
-ipi_test_init(){
-	# insert ipi_test_module
-	insmod $ipi_test_mod
-	if [ $? -ne 0 ]; then
-		echo "ERROR: failed to load module $ipi_test_mod"
-		# re insert core_ctl
-		if [ "$core_ctl" -eq 1 ]; then
-			echo "Re insert core_ctl"
-			insmod $core_ctl_mod
-			if [ $? -ne 0 ]; then
-				echo "ERROR: failed to load module $core_ctl_mod"
-			fi
-		fi
-		exit 1
+save_disable_core_ctl() {
+
+    if [ -n "$CORECTL_PRESENT" ]; then
+	if [ "$verbose" -gt 0 ];then
+	    echo "Core control module detected. Saving and disabling core control..."
 	fi
+	core_ctl_config="module"
+    elif [  -f $sys_core_ctl0 ];then
+	if [ "$verbose" -gt 0 ];then
+	    echo "Core control sys entry detected. Saving and disabling core control..."
+	fi
+	core_ctl_config="static"
+    else
+	if [ "$verbose" -gt 0 ];then
+		echo "Core control is not available.."
+	fi
+	return 1
+    fi
+
+    for i in $(seq 0 $num_cpu_test)
+    do
+        if [ -d $CPUHOTPLUG_DIR/cpu$i/core_ctl ]; then
+            CORECTLDIR=$CPUHOTPLUG_DIR/cpu$i/core_ctl
+            BUSY_DOWN_THRES[i]=$(cat $CORECTLDIR/busy_down_thres)
+            BUSY_UP_THRES[i]=$(cat $CORECTLDIR/busy_up_thres)
+            IS_BIG_CLUSTER[i]=$(cat $CORECTLDIR/is_big_cluster)
+            MAX_CPUS[i]=$(cat $CORECTLDIR/max_cpus)
+            MIN_CPUS[i]=$(cat $CORECTLDIR/min_cpus)
+            OFFLINE_DELAY_MS[i]=$(cat $CORECTLDIR/offline_delay_ms)
+            TASK_THRES[i]=$(cat $CORECTLDIR/task_thres)
+	    DISABLE[i]=$(cat $CORECTLDIR/disable)
+        fi
+    done
+
+    if [ "$core_ctl_config" = "module" ]; then
+	RQ_AVG_PERIOD_MS=$(cat /sys/module/core_ctl/parameters/rq_avg_period_ms)
+	rmmod core_ctl
+    else
+	echo 1 > $sys_core_ctl0
+	if [ -f $sys_core_ctl4 ]; then
+	    echo 1 > $sys_core_ctl4
+	fi
+    fi
+
+    # Put all CPUs back online
+    for i in $(seq 0 $num_cpu_test)
+    do
+        echo 1 > $CPUHOTPLUG_DIR/cpu$i/online
+    done
 }
 
-ipi_test_exit(){
-	#remove ipi_test_module after test
-	rmmod $ipi_test_module_name > /dev/null 2>&1
-	if [ $? -ne 0 ]; then
-		echo "Failed to remove module $ipi_test_mod"
-	fi
+enable_restore_core_ctl() {
 
-	if [ "$core_ctl" -eq 1 ]; then
-		echo "Re insert core_ctl"
-		insmod $core_ctl_mod
-		if [ $? -ne 0 ]; then
-			echo "Failed to load module $core_ctl_mod"
-		fi
+    if [ "$core_ctl_config" = "module" ]; then
+	if [ "$verbose" -gt 0 ];then
+	     echo "Insert core control module"
 	fi
+	insmod $CORECTL_MODULE
+    elif [ "$core_ctl_config" = "static" ]; then
+	if [ "$verbose" -gt 0 ];then
+	     echo "Restore previous core control state in sysfs.."
+	fi
+	echo ${DISABLE[0]} > $sys_core_ctl0
+	if [ -f $sys_core_ctl4 ]; then
+	     echo ${DISABLE[4]} > $sys_core_ctl4
+	fi
+    else
+	if [ "$verbose" -gt 0 ];then
+	    echo "Core control not available.."
+	fi
+	return 1
+    fi
+
+    for i in $(seq 0 $num_cpu_test)
+    do
+        if [ -d $CPUHOTPLUG_DIR/cpu$i/core_ctl ]; then
+            CORECTLDIR=$CPUHOTPLUG_DIR/cpu$i/core_ctl
+            echo ${BUSY_DOWN_THRES[$i]} > $CORECTLDIR/busy_down_thres
+            echo ${BUSY_UP_THRES[$i]} > $CORECTLDIR/busy_up_thres
+            echo ${IS_BIG_CLUSTER[$i]} > $CORECTLDIR/is_big_cluster
+            echo ${MIN_CPUS[$i]} > $CORECTLDIR/min_cpus
+            echo ${MAX_CPUS[$i]} > $CORECTLDIR/max_cpus
+            echo ${OFFLINE_DELAY_MS[$i]} > $CORECTLDIR/offline_delay_ms
+            echo ${TASK_THRES[$i]} > $CORECTLDIR/task_thres
+        fi
+    done
+
+    if [ "$core_ctl_config" = "module" ]; then
+	echo $RQ_AVG_PERIOD_MS > /sys/module/core_ctl/parameters/rq_avg_period_ms
+    fi
 }
 
 ipi_test(){
 
+	get_num_cpu
+	num_cpu_test=$(($num_cpu - 1))
+
+	# insert ipi_test_module
+	insmod $ipi_test_mod
+	if [ $? -ne 0 ]; then
+		echo "ERROR: failed to load module $ipi_test_mod"
+		exit 1
+	fi
+
 	# Remove core ctl to avoid cpu hotplug in middle of the test.
-	echo "Removing core_ctl.."
-	lsmod | grep "$core_ctl_mod_name" >> /dev/null
-	if [ $? -eq 0 ]; then
-		core_ctl=1
-                rmmod $core_ctl_mod_name
-		if [ $? -ne 0 ]; then
-                        echo "ERROR: failed to remove module $core_ctl_mod_name"
-			exit 1
-                fi
-        fi
+	save_disable_core_ctl
 
 	if [ "$test_iter" -gt 1000000 ]; then
 		echo "Recommended iterations are: 1000000"
@@ -151,28 +213,35 @@ ipi_test(){
 		test_iter=1000000
 	fi
 
-	echo "IPI test starting"
-	ipi_test_init
-
 	echo $test_iter > ${ipi_test_iter}
 	echo $test_type > ${ipi_test_start}
 	if [ $? -eq 0 ]; then
-		echo "Done.. "
 		echo "Max time taken for IPI: (nsec)"
 		cat ${ipi_test_start}
+		res=0
 	else
-		ipi_test_exit
-		echo "Test Result: FAILED"
-		exit 1
+		res=1
 	fi
 
-	if [ "$verbose" -eq 1 ]; then
+	if [ "$verbose" -gt 0 ]; then
 		cat ${ipi_test_result}
 	fi
 
-	ipi_test_exit
-	echo "Test Result: PASS"
-	exit 0
+	enable_restore_core_ctl
+	#remove ipi_test_module after test
+	rmmod ipi_test_module > /dev/null 2>&1
+	if [ $? -ne 0 ]; then
+		echo "Failed to remove module $ipi_test_mod"
+		res=1
+	fi
+
+	if [ "$res" -eq 0 ]; then
+		echo "IPI Test: PASS.."
+		exit 0
+	else
+		echo "IPI Test: FAILED."
+		exit 1
+	fi
 }
 
 ipi_test $test_iter $test_type
