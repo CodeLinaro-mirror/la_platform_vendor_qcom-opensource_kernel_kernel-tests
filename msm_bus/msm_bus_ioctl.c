@@ -30,9 +30,15 @@ static int msm_bus_create_client(unsigned long arg)
 	uint32_t clid;
 
 	pdata = kmalloc(sizeof(struct msm_bus_scale_pdata), GFP_KERNEL);
+	if (!pdata) {
+		pr_err("AXI: %s(): Error creating pdata in test\n", __func__);
+		return -ENOMEM;
+	}
+
 	pr_debug("AXI: %s(): create cl\n", __func__);
 	if (__copy_from_user(&cldata, (void __user *)arg,
 			sizeof(struct msm_bus_test_cldata))) {
+		kfree(pdata);
 		pr_err("AXI: %s(): Error getting user memory\n", __func__);
 		return -EFAULT;
 	}
@@ -42,7 +48,8 @@ static int msm_bus_create_client(unsigned long arg)
 	pdata->num_usecases = cldata.pdata.num_usecases;
 	usecase = kmalloc(((pdata->num_usecases) *
 		sizeof(struct msm_bus_paths)), GFP_KERNEL);
-	if (IS_ERR(usecase)) {
+	if (!usecase) {
+		kfree(pdata);
 		pr_err("AXI: %s(): Error creating usecase in test\n", __func__);
 		return -ENOMEM;
 	}
@@ -52,7 +59,7 @@ static int msm_bus_create_client(unsigned long arg)
 		pdata->usecase[i].num_paths = cldata.pdata.usecase[i].num_paths;
 		vectors = kmalloc((pdata->usecase[i].num_paths *
 			sizeof(struct msm_bus_vectors)), GFP_KERNEL);
-		if (IS_ERR(vectors)) {
+		if (!vectors) {
 			for (j = 0; j < i; j++)
 				kfree(pdata->usecase[j].vectors);
 
