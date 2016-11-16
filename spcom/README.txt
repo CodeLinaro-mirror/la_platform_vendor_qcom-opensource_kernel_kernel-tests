@@ -37,5 +37,5 @@ Communication protocol is based on Request and Response.
 Sending any Request data with invalid arguments to SKP will return a Response
 data with error code.
 
-Target support: msmcobalt
+Target support: msm8998
 
