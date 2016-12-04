@@ -797,6 +797,7 @@ public:
 		m_description =
 		"Header Insertion Test 005 - Test Multiple RMNet Header Insertion\
 		- Stress test - Generate and commit multiple header Insertion";
+		this->m_runInRegression = false;
 		Register(*this);
 		uint8_t aRMNetHeader[6] = { 0x01, 0x02, 0x03, 0x04, 0x05, 0x06};
 		m_nHeadertoAddSize = sizeof(aRMNetHeader);

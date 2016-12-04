@@ -626,7 +626,7 @@ public:
 	{
 		if ((RecvSize <= SendSize) ||
 			((RecvSize - SendSize) != sizeof(struct ipa3_hw_pkt_status))){
-			printf("received buffer size does not match! sent:receive [%d]:[%d]\n",SendSize,RecvSize);
+			printf("received buffer size does not match! sent:receive [%zu]:[%zu]\n",SendSize,RecvSize);
 			return false;
 		}
 
