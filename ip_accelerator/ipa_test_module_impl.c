@@ -99,6 +99,7 @@ int ipa_sys_setup(struct ipa_sys_connect_params *sys_in,
 int ipa_sys_teardown(u32 clnt_hdl);
 int ipa_sys_update_gsi_hdls(u32 clnt_hdl, unsigned long gsi_ch_hdl,
 	unsigned long gsi_ev_hdl);
+struct device *ipa_get_pdev(void);
 enum fops_type {
 	IPA_TEST_REG_CHANNEL,
 	IPA_TEST_DATA_PATH_TEST_CHANNEL,
@@ -228,7 +229,7 @@ static void test_alloc_mem(struct sps_mem_buffer *mem)
 	dma_addr_t dma_addr;
 
 	/* need to check return value in formal code */
-	mem->base = dma_alloc_coherent(ipa_test->dev, mem->size, &dma_addr, GFP_KERNEL);
+	mem->base = dma_alloc_coherent(ipa_get_pdev(), mem->size, &dma_addr, GFP_KERNEL);
 	mem->phys_base = dma_addr;
 }
 
@@ -242,7 +243,7 @@ static void test_free_mem(struct sps_mem_buffer *mem)
 	dma_addr_t dma_addr = mem->phys_base;
 
 	if (dma_addr)
-		dma_free_coherent(ipa_test->dev, mem->size, mem->base, dma_addr);
+		dma_free_coherent(ipa_get_pdev(), mem->size, mem->base, dma_addr);
 
 	mem->phys_base = 0;
 	mem->base = NULL;
@@ -442,9 +443,9 @@ static ssize_t channel_read_gsi(struct file *filp, char __user *buf,
 		return 0;
 	}
 
-	pr_debug(DRV_NAME ":%s() received %d bytes from 0x%8x.\n",
+	pr_debug(DRV_NAME ":%s() received %d bytes from 0x%pa.\n",
 		__func__, xfer_notify.bytes_xfered,
-		(phys_addr_t)xfer_notify.xfer_user_data);
+		xfer_notify.xfer_user_data);
 
 	/* Copy the received data to the user buffer */
 	offset = (phys_addr_t)xfer_notify.xfer_user_data - channel_dev->mem.phys_base;
@@ -944,10 +945,6 @@ static ssize_t get_skb_from_user(struct file *filp, const char __user *buf,
 	pr_debug(DRV_NAME
 		":%s() -----Copy the data from the user-----\n", __func__);
 
-	/* Print the data */
-	pr_debug(DRV_NAME ":%s() Printing buff\n", __func__);
-	print_buff((void *)buf, size);
-
 	pr_debug(DRV_NAME ":%s() Creating SKB\n", __func__);
 
 	skb = datapath_create_skb(buf, size);
@@ -1204,7 +1201,7 @@ int connect_ipa_to_apps(struct test_endpoint_sys *rx_ep,
 
 		rx_ep->gsi_evt_ring_props.ring_len = GSI_EVT_RING_LEN;
 		rx_ep->gsi_evt_ring_props.ring_base_vaddr =
-			dma_alloc_coherent(ipa_test->dev, GSI_EVT_RING_LEN,
+			dma_alloc_coherent(ipa_get_pdev(), GSI_EVT_RING_LEN,
 			&dma_addr, 0);
 		rx_ep->gsi_evt_ring_props.ring_base_addr = dma_addr;
 
@@ -1238,7 +1235,7 @@ int connect_ipa_to_apps(struct test_endpoint_sys *rx_ep,
 
 		rx_ep->gsi_channel_props.ring_len = GSI_CHANNEL_RING_LEN;
 		rx_ep->gsi_channel_props.ring_base_vaddr =
-			dma_alloc_coherent(ipa_test->dev, GSI_CHANNEL_RING_LEN,
+			dma_alloc_coherent(ipa_get_pdev(), GSI_CHANNEL_RING_LEN,
 			&dma_addr, 0);
 		if (!rx_ep->gsi_channel_props.ring_base_vaddr) {
 			pr_err("connect_ipa_to_apps: falied to alloc GSI ring\n");
@@ -1367,7 +1364,7 @@ int connect_apps_to_ipa(struct test_endpoint_sys *tx_ep,
 
 		tx_ep->gsi_evt_ring_props.ring_len = GSI_EVT_RING_LEN;
 		tx_ep->gsi_evt_ring_props.ring_base_vaddr =
-			dma_alloc_coherent(ipa_test->dev, GSI_EVT_RING_LEN,
+			dma_alloc_coherent(ipa_get_pdev(), GSI_EVT_RING_LEN,
 			&dma_addr, 0);
 		tx_ep->gsi_evt_ring_props.ring_base_addr = dma_addr;
 
@@ -1400,7 +1397,7 @@ int connect_apps_to_ipa(struct test_endpoint_sys *tx_ep,
 
 		tx_ep->gsi_channel_props.ring_len = GSI_CHANNEL_RING_LEN;
 		tx_ep->gsi_channel_props.ring_base_vaddr =
-			dma_alloc_coherent(ipa_test->dev, GSI_CHANNEL_RING_LEN,
+			dma_alloc_coherent(ipa_get_pdev(), GSI_CHANNEL_RING_LEN,
 			&dma_addr, 0);
 		if (!tx_ep->gsi_channel_props.ring_base_vaddr) {
 			pr_err("connect_apps_to_ipa: falied to alloc GSI ring\n");
@@ -3446,13 +3443,13 @@ void destroy_channel_device(struct channel_dev *channel_dev)
 		if (res != GSI_STATUS_SUCCESS)
 			pr_err(DRV_NAME ":%s(): gsi_dealloc_channel failed %d\n\n", __func__, res);
 
-		dma_free_coherent(ipa_test->dev, channel_dev->ep.gsi_channel_props.ring_len, channel_dev->ep.gsi_channel_props.ring_base_vaddr, channel_dev->ep.gsi_channel_props.ring_base_addr);
+		dma_free_coherent(ipa_get_pdev(), channel_dev->ep.gsi_channel_props.ring_len, channel_dev->ep.gsi_channel_props.ring_base_vaddr, channel_dev->ep.gsi_channel_props.ring_base_addr);
 
 		pr_debug("deallocate channel event ring 0x%lx\n", channel_dev->ep.gsi_evt_ring_hdl);
 		res = gsi_dealloc_evt_ring(channel_dev->ep.gsi_evt_ring_hdl);
 		if (res != GSI_STATUS_SUCCESS)
 			pr_err(DRV_NAME ":%s(): gsi_dealloc_evt_ring failed %d\n\n", __func__, res);
-		dma_free_coherent(ipa_test->dev, channel_dev->ep.gsi_evt_ring_props.ring_len, channel_dev->ep.gsi_evt_ring_props.ring_base_vaddr, channel_dev->ep.gsi_evt_ring_props.ring_base_addr);
+		dma_free_coherent(ipa_get_pdev(), channel_dev->ep.gsi_evt_ring_props.ring_len, channel_dev->ep.gsi_evt_ring_props.ring_base_vaddr, channel_dev->ep.gsi_evt_ring_props.ring_base_addr);
 	}
 
 	if (NULL != channel_dev->ep.sps) {
@@ -5022,7 +5019,7 @@ static int configure_app_from_ipa_path(struct ipa_channel_config __user *from_ip
 	}
 
 	if (ipa_sys_setup(&sys_in, &ipa_bam_or_gsi_hdl, &ipa_pipe_num,
-			&from_ipa_devs[index]->ipa_client_hdl,from_ipa_user->en_status)) {
+			&from_ipa_devs[index]->ipa_client_hdl, from_ipa_channel_config.en_status)) {
 			pr_err("setup sys pipe failed\n");
 			return -1;
 	}
@@ -5385,16 +5382,6 @@ static int __init ipa_test_init(void)
 				":IPA Test init OK, waiting for configuration index.\n");
 	else
 		pr_debug(DRV_NAME ":IPA Test init FAIL.\n");
-
-	ret = dma_set_mask(ipa_test->dev, DMA_BIT_MASK(32));
-        if (ret){
-                pr_err(DRV_NAME ":dma_set_mask failed: %d\n", ret);
-        }
-
-	ret = dma_set_coherent_mask(ipa_test->dev, DMA_BIT_MASK(32));
-	if (ret){
-		pr_err(DRV_NAME ":dma_set_coherent_mask failed: %d\n", ret);
-	}
 
 	ret = datapath_ds_init();
 	if (ret != 0)
