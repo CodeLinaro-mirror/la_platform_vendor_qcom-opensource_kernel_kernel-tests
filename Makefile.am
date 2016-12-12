@@ -14,6 +14,10 @@ if USEIPI
 BUILD_TEST += ipi
 endif
 
+if USEKTIME
+BUILD_TEST += ktime
+endif
+
 if USEIPC_LOGGING
 BUILD_TEST += ipc_logging
 endif
