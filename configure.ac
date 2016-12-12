@@ -155,6 +155,9 @@ ENABLE_KERNEL_TEST([bam_dmux_loopback],[include the bam_dmux_loopback test (defa
 # hrtimer
 ENABLE_KERNEL_TEST([hrtimer],[include the hrtimer test (default=yes)])
 
+# ktime
+ENABLE_KERNEL_TEST([ktime],[include the ktime test (default=yes)])
+
 #swp
 ENABLE_KERNEL_TEST([swp],[include the swp test (default=yes)])
 
@@ -220,6 +223,7 @@ AC_CONFIG_FILES([
 	watchdog/Makefile
 	ip_accelerator/Makefile
 	hrtimer/Makefile
+	ktime/Makefile
 	swp/Makefile
 	ipi/Makefile
 	page-nom/Makefile
