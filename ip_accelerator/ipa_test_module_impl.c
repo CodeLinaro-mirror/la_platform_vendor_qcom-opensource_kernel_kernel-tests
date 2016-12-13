@@ -1181,6 +1181,7 @@ int connect_bamdma_to_apps(struct test_endpoint_sys *rx_ep,
 }
 
 int connect_ipa_to_apps(struct test_endpoint_sys *rx_ep,
+			   enum ipa_client_type client,
 			   u32 pipe_index,
 			   struct sps_mem_buffer *desc_fifo,
 			   struct sps_register_event *rx_event,
@@ -1191,7 +1192,7 @@ int connect_ipa_to_apps(struct test_endpoint_sys *rx_ep,
 
 	if (ipa_test->ipa_transport == IPA_TRANSPORT_TYPE_GSI) {
 		dma_addr_t dma_addr;
-		struct ipa_gsi_ep_config *gsi_ep_config;
+		const struct ipa_gsi_ep_config *gsi_ep_config;
 
 		memset(&rx_ep->gsi_evt_ring_props, 0, sizeof(rx_ep->gsi_evt_ring_props));
 		rx_ep->gsi_evt_ring_props.intf = GSI_EVT_CHTYPE_GPI_EV;
@@ -1223,7 +1224,7 @@ int connect_ipa_to_apps(struct test_endpoint_sys *rx_ep,
 			sizeof(rx_ep->gsi_channel_props));
 		rx_ep->gsi_channel_props.prot = GSI_CHAN_PROT_GPI;
 		rx_ep->gsi_channel_props.dir = GSI_CHAN_DIR_FROM_GSI;
-		gsi_ep_config = ipa_get_gsi_ep_info(pipe_index);
+		gsi_ep_config = ipa_get_gsi_ep_info(client);
 		if (!gsi_ep_config) {
 			pr_err("invalid gsi_ep_config\n");
 			return -EFAULT;
@@ -1345,6 +1346,7 @@ int connect_apps_to_bamdma(struct test_endpoint_sys *tx_ep,
 }
 
 int connect_apps_to_ipa(struct test_endpoint_sys *tx_ep,
+			   enum ipa_client_type client,
 			   u32 pipe_index,
 			   struct sps_mem_buffer *desc_fifo,
 			   unsigned long ipa_bam_or_gsi_hdl)
@@ -1354,7 +1356,7 @@ int connect_apps_to_ipa(struct test_endpoint_sys *tx_ep,
 
 	if (ipa_test->ipa_transport == IPA_TRANSPORT_TYPE_GSI) {
 		dma_addr_t dma_addr;
-		struct ipa_gsi_ep_config *gsi_ep_config;
+		const struct ipa_gsi_ep_config *gsi_ep_config;
 
 		memset(&tx_ep->gsi_evt_ring_props, 0, sizeof(tx_ep->gsi_evt_ring_props));
 		tx_ep->gsi_evt_ring_props.intf = GSI_EVT_CHTYPE_GPI_EV;
@@ -1385,7 +1387,7 @@ int connect_apps_to_ipa(struct test_endpoint_sys *tx_ep,
 		memset(&tx_ep->gsi_channel_props, 0, sizeof(tx_ep->gsi_channel_props));
 		tx_ep->gsi_channel_props.prot = GSI_CHAN_PROT_GPI;
 		tx_ep->gsi_channel_props.dir = GSI_CHAN_DIR_TO_GSI;
-		gsi_ep_config = ipa_get_gsi_ep_info(pipe_index);
+		gsi_ep_config = ipa_get_gsi_ep_info(client);
 		if (!gsi_ep_config) {
 			pr_err("invalid gsi_ep_config\n");
 			return -EFAULT;
@@ -1751,6 +1753,7 @@ int configure_system_1(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[0]->desc_fifo,
 				  &from_ipa_devs[0]->rx_event,
@@ -1771,6 +1774,7 @@ int configure_system_1(void)
 
 	/* Connect A5 MEM --> Tx IPA */
 	res = connect_apps_to_ipa(&to_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST_PROD,
 				  ipa_pipe_num,
 				  &to_ipa_devs[0]->desc_fifo,
 				  ipa_bam_or_gsi_hdl);
@@ -1807,6 +1811,7 @@ int configure_system_2(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST2_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[0]->desc_fifo,
 				  &from_ipa_devs[0]->rx_event,
@@ -1822,6 +1827,7 @@ int configure_system_2(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[1]->ep,
+				  IPA_CLIENT_TEST3_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[1]->desc_fifo,
 				  &from_ipa_devs[1]->rx_event,
@@ -1837,6 +1843,7 @@ int configure_system_2(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[2]->ep,
+			IPA_CLIENT_TEST4_CONS,
 			ipa_pipe_num,
 			&from_ipa_devs[2]->desc_fifo,
 			&from_ipa_devs[2]->rx_event,
@@ -1854,6 +1861,7 @@ int configure_system_2(void)
 
 	/* Connect A5 MEM --> Tx IPA */
 	res = connect_apps_to_ipa(&to_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST_PROD,
 				  ipa_pipe_num,
 				  &to_ipa_devs[0]->desc_fifo,
 				  ipa_bam_or_gsi_hdl);
@@ -1880,6 +1888,7 @@ int configure_system_2(void)
 
 	/* Connect A5 MEM --> Tx IPA */
 	res = connect_apps_to_ipa(&to_ipa_devs[1]->ep,
+				  IPA_CLIENT_TEST2_PROD,
 				  ipa_pipe_num,
 				  &to_ipa_devs[1]->desc_fifo,
 				  ipa_bam_or_gsi_hdl);
@@ -1976,6 +1985,7 @@ int configure_system_5(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST2_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[0]->desc_fifo,
 				  &from_ipa_devs[0]->rx_event,
@@ -2016,6 +2026,7 @@ int configure_system_5(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[1]->ep,
+				  IPA_CLIENT_TEST3_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[1]->desc_fifo,
 				  &from_ipa_devs[1]->rx_event,
@@ -2056,6 +2067,7 @@ int configure_system_5(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[2]->ep,
+				  IPA_CLIENT_TEST4_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[2]->desc_fifo,
 				  &from_ipa_devs[2]->rx_event,
@@ -2079,6 +2091,7 @@ int configure_system_5(void)
 
 	/* Connect A5 MEM --> Tx IPA */
 	res = connect_apps_to_ipa(&to_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST_PROD,
 				  ipa_pipe_num,
 				  &to_ipa_devs[0]->desc_fifo,
 				  ipa_bam_or_gsi_hdl);
@@ -2109,6 +2122,7 @@ int configure_system_6(void)
 			&from_ipa_devs[0]->ipa_client_hdl, false))
 		goto fail;
 	res = connect_ipa_to_apps(&from_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST2_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[0]->desc_fifo,
 				  &from_ipa_devs[0]->rx_event,
@@ -2126,6 +2140,7 @@ int configure_system_6(void)
 		goto fail;
 	/* Connect A5 MEM --> Tx IPA */
 	res = connect_apps_to_ipa(&to_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST2_PROD,
 				  ipa_pipe_num,
 				  &to_ipa_devs[0]->desc_fifo,
 				  ipa_bam_or_gsi_hdl);
@@ -2195,6 +2210,7 @@ int configure_system_8(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[0]->desc_fifo,
 				  &from_ipa_devs[0]->rx_event,
@@ -2210,6 +2226,7 @@ int configure_system_8(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[1]->ep,
+				  IPA_CLIENT_TEST3_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[1]->desc_fifo,
 				  &from_ipa_devs[1]->rx_event,
@@ -2232,6 +2249,7 @@ int configure_system_8(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[2]->ep,
+			IPA_CLIENT_TEST2_CONS,
 			ipa_pipe_num,
 			&from_ipa_devs[2]->desc_fifo,
 			&from_ipa_devs[2]->rx_event,
@@ -2253,6 +2271,7 @@ int configure_system_8(void)
 
 	/* Connect A5 MEM --> Tx IPA */
 	res = connect_apps_to_ipa(&to_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST3_PROD,
 				  ipa_pipe_num,
 				  &to_ipa_devs[0]->desc_fifo,
 				  ipa_bam_or_gsi_hdl);
@@ -2275,6 +2294,7 @@ int configure_system_8(void)
 
 	/* Connect A5 MEM --> Tx IPA */
 	res = connect_apps_to_ipa(&to_ipa_devs[1]->ep,
+				  IPA_CLIENT_TEST_PROD,
 				  ipa_pipe_num,
 				  &to_ipa_devs[1]->desc_fifo,
 				  ipa_bam_or_gsi_hdl);
@@ -2297,6 +2317,7 @@ int configure_system_8(void)
 
 	/* Connect A5 MEM --> Tx IPA */
 	res = connect_apps_to_ipa(&to_ipa_devs[2]->ep,
+				  IPA_CLIENT_TEST2_PROD,
 				  ipa_pipe_num,
 				  &to_ipa_devs[2]->desc_fifo,
 				  ipa_bam_or_gsi_hdl);
@@ -2317,6 +2338,7 @@ int configure_system_8(void)
 
 	/* Connect A5 MEM --> Tx IPA */
 	res = connect_apps_to_ipa(&to_ipa_devs[3]->ep,
+			IPA_CLIENT_TEST4_PROD,
 			ipa_pipe_num,
 			&to_ipa_devs[3]->desc_fifo,
 			ipa_bam_or_gsi_hdl);
@@ -2397,6 +2419,7 @@ int configure_system_9(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[0]->desc_fifo,
 				  &from_ipa_devs[0]->rx_event,
@@ -2412,6 +2435,7 @@ int configure_system_9(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[1]->ep,
+				  IPA_CLIENT_TEST3_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[1]->desc_fifo,
 				  &from_ipa_devs[1]->rx_event,
@@ -2435,6 +2459,7 @@ int configure_system_9(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[2]->ep,
+				  IPA_CLIENT_TEST2_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[2]->desc_fifo,
 				  &from_ipa_devs[2]->rx_event,
@@ -2456,6 +2481,7 @@ int configure_system_9(void)
 
 	/* Connect A5 MEM --> Tx IPA */
 	res = connect_apps_to_ipa(&to_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST3_PROD,
 				  ipa_pipe_num,
 				  &to_ipa_devs[0]->desc_fifo,
 				  ipa_bam_or_gsi_hdl);
@@ -2478,6 +2504,7 @@ int configure_system_9(void)
 
 	/* Connect A5 MEM --> Tx IPA */
 	res = connect_apps_to_ipa(&to_ipa_devs[1]->ep,
+				  IPA_CLIENT_TEST_PROD,
 				  ipa_pipe_num,
 				  &to_ipa_devs[1]->desc_fifo,
 				  ipa_bam_or_gsi_hdl);
@@ -2500,6 +2527,7 @@ int configure_system_9(void)
 
 	/* Connect A5 MEM --> Tx IPA */
 	res = connect_apps_to_ipa(&to_ipa_devs[2]->ep,
+				  IPA_CLIENT_TEST2_PROD,
 				  ipa_pipe_num,
 				  &to_ipa_devs[2]->desc_fifo,
 				  ipa_bam_or_gsi_hdl);
@@ -2520,6 +2548,7 @@ int configure_system_9(void)
 
 	/* Connect A5 MEM --> Tx IPA */
 	res = connect_apps_to_ipa(&to_ipa_devs[3]->ep,
+				  IPA_CLIENT_TEST4_PROD,
 				  ipa_pipe_num,
 				  &to_ipa_devs[3]->desc_fifo,
 				  ipa_bam_or_gsi_hdl);
@@ -2582,6 +2611,7 @@ int configure_system_10(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[0]->desc_fifo,
 				  &from_ipa_devs[0]->rx_event,
@@ -2603,6 +2633,7 @@ int configure_system_10(void)
 
 	/* Connect A5 MEM --> Tx IPA */
 	res = connect_apps_to_ipa(&to_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST_PROD,
 				  ipa_pipe_num,
 				  &to_ipa_devs[0]->desc_fifo,
 				  ipa_bam_or_gsi_hdl);
@@ -2652,6 +2683,7 @@ int configure_system_11(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST2_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[0]->desc_fifo,
 				  &from_ipa_devs[0]->rx_event,
@@ -2670,6 +2702,7 @@ int configure_system_11(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[1]->ep,
+				  IPA_CLIENT_TEST3_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[1]->desc_fifo,
 				  &from_ipa_devs[1]->rx_event,
@@ -2694,6 +2727,7 @@ int configure_system_11(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[2]->ep,
+				  IPA_CLIENT_TEST_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[2]->desc_fifo,
 				  &from_ipa_devs[2]->rx_event,
@@ -2718,6 +2752,7 @@ int configure_system_11(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[3]->ep,
+				  IPA_CLIENT_TEST4_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[3]->desc_fifo,
 				  &from_ipa_devs[3]->rx_event,
@@ -2740,6 +2775,7 @@ int configure_system_11(void)
 
 	/* Connect A5 MEM --> Tx IPA */
 	res = connect_apps_to_ipa(&to_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST_PROD,
 				  ipa_pipe_num,
 				  &to_ipa_devs[0]->desc_fifo,
 				  ipa_bam_or_gsi_hdl);
@@ -2763,6 +2799,7 @@ int configure_system_11(void)
 		goto fail;
 	/* Connect A5 MEM --> Tx IPA */
 	res = connect_apps_to_ipa(&to_ipa_devs[1]->ep,
+				  IPA_CLIENT_TEST2_PROD,
 				  ipa_pipe_num,
 				  &to_ipa_devs[1]->desc_fifo,
 				  ipa_bam_or_gsi_hdl);
@@ -2818,6 +2855,7 @@ int configure_system_12(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST2_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[0]->desc_fifo,
 				  &from_ipa_devs[0]->rx_event,
@@ -2836,6 +2874,7 @@ int configure_system_12(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[1]->ep,
+				  IPA_CLIENT_TEST3_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[1]->desc_fifo,
 				  &from_ipa_devs[1]->rx_event,
@@ -2860,6 +2899,7 @@ int configure_system_12(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[2]->ep,
+				  IPA_CLIENT_TEST_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[2]->desc_fifo,
 				  &from_ipa_devs[2]->rx_event,
@@ -2884,6 +2924,7 @@ int configure_system_12(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[3]->ep,
+				  IPA_CLIENT_TEST4_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[3]->desc_fifo,
 				  &from_ipa_devs[3]->rx_event,
@@ -2906,6 +2947,7 @@ int configure_system_12(void)
 
 	/* Connect A5 MEM --> Tx IPA */
 	res = connect_apps_to_ipa(&to_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST_PROD,
 				  ipa_pipe_num,
 				  &to_ipa_devs[0]->desc_fifo,
 				  ipa_bam_or_gsi_hdl);
@@ -2930,6 +2972,7 @@ int configure_system_12(void)
 
 	/* Connect A5 MEM --> Tx IPA */
 	res = connect_apps_to_ipa(&to_ipa_devs[1]->ep,
+				  IPA_CLIENT_TEST2_PROD,
 				  ipa_pipe_num,
 				  &to_ipa_devs[1]->desc_fifo,
 				  ipa_bam_or_gsi_hdl);
@@ -3034,6 +3077,7 @@ int configure_system_18(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[0]->desc_fifo,
 				  &from_ipa_devs[0]->rx_event,
@@ -3064,6 +3108,7 @@ int configure_system_18(void)
 
 	/* Connect A5 MEM --> Tx IPA */
 	res = connect_apps_to_ipa(&to_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST_PROD,
 				  ipa_pipe_num,
 				  &to_ipa_devs[0]->desc_fifo,
 				  ipa_bam_or_gsi_hdl);
@@ -3348,6 +3393,7 @@ int configure_system_7(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST2_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[0]->desc_fifo,
 				  &from_ipa_devs[0]->rx_event,
@@ -3364,6 +3410,7 @@ int configure_system_7(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[1]->ep,
+				  IPA_CLIENT_TEST3_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[1]->desc_fifo,
 				  &from_ipa_devs[1]->rx_event,
@@ -3380,6 +3427,7 @@ int configure_system_7(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[2]->ep,
+				  IPA_CLIENT_TEST4_CONS,
 				  ipa_pipe_num,
 				  &from_ipa_devs[2]->desc_fifo,
 				  &from_ipa_devs[2]->rx_event,
@@ -3407,6 +3455,7 @@ int configure_system_7(void)
 
 	/* Connect A5 MEM --> Tx IPA */
 	res = connect_apps_to_ipa(&to_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST_PROD,
 				  ipa_pipe_num,
 				  &to_ipa_devs[0]->desc_fifo,
 				  ipa_bam_or_gsi_hdl);
@@ -3793,6 +3842,7 @@ int configure_system_20(void)
 		goto fail;
 
 	res = connect_ipa_to_apps(&from_ipa_devs[index]->ep,
+		IPA_CLIENT_TEST2_CONS,
 		ipa_pipe_num,
 		&from_ipa_devs[index]->desc_fifo,
 		&from_ipa_devs[index]->rx_event,
@@ -3833,6 +3883,7 @@ int configure_system_20(void)
 
 	res = connect_ipa_to_apps(
 		&from_ipa_devs[index]->ep,
+		IPA_CLIENT_TEST3_CONS,
 		ipa_pipe_num,
 		&from_ipa_devs[index]->desc_fifo,
 		&from_ipa_devs[index]->rx_event,
@@ -3871,6 +3922,7 @@ int configure_system_20(void)
 
 	/* Connect AP MEM --> Tx IPA */
 	res = connect_apps_to_ipa(&to_ipa_devs[0]->ep,
+				  IPA_CLIENT_TEST_PROD,
 				  ipa_pipe_num,
 				  &to_ipa_devs[0]->desc_fifo,
 				  ipa_bam_or_gsi_hdl);
@@ -3897,6 +3949,7 @@ if (res)
 
 	/* Connect AP MEM --> Tx IPA */
 	res = connect_apps_to_ipa(&to_ipa_devs[1]->ep,
+				  IPA_CLIENT_TEST2_PROD,
 				  ipa_pipe_num,
 				  &to_ipa_devs[1]->desc_fifo,
 				  ipa_bam_or_gsi_hdl);
@@ -4926,6 +4979,7 @@ static int configure_app_to_ipa_path(struct ipa_channel_config __user *to_ipa_us
 
 	/* Connect A5 MEM --> Tx IPA */
 	retval = connect_apps_to_ipa(&to_ipa_devs[index]->ep,
+				to_ipa_channel_config.client,
 				ipa_pipe_num,
 				&to_ipa_devs[index]->desc_fifo,
 				ipa_bam_or_gsi_hdl);
@@ -5025,6 +5079,7 @@ static int configure_app_from_ipa_path(struct ipa_channel_config __user *from_ip
 	}
 
 	retval = connect_ipa_to_apps(&from_ipa_devs[index]->ep,
+				from_ipa_channel_config.client,
 				ipa_pipe_num,
 				&from_ipa_devs[index]->desc_fifo,
 				&from_ipa_devs[index]->rx_event,
