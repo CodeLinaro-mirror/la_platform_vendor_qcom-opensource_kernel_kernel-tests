@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2013-2016, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2013-2017, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -608,7 +608,7 @@ void print_stats_results(const char *name, const char *flags_label,
 
 	gettimeofday(&tv, NULL);
 	time_ms = TV_TO_MS(tv);
-	printf("%s %llu %s %s %s average: %.2f std_dev: %.2f reps: %d\n",
+	printf("%s %llu %s %s %s average(ms): %.6f std_dev: %.6f reps: %d\n",
 		ST_PREFIX_DATA_ROW, time_ms,
 		name, flags_label, size_string, average, std_dev, reps);
 }
