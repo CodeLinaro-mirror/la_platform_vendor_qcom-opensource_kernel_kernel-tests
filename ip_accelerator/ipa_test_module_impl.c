@@ -1,4 +1,4 @@
-/* Copyright (c) 2014-2016, The Linux Foundation. All rights reserved.
+/* Copyright (c) 2014-2017, The Linux Foundation. All rights reserved.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 and
@@ -3057,8 +3057,6 @@ int configure_system_18(void)
 	unsigned long ipa_bam_or_gsi_hdl;
 	u32 ipa_pipe_num;
 
-	memset(&ipa_ep_cfg, 0, sizeof(ipa_ep_cfg));
-
 	datapath_ds_clean();
 
 	/* Connect IPA -> Rx BAM-DMA */
@@ -3551,7 +3549,8 @@ void destroy_channel_device(struct channel_dev *channel_dev)
 		}
 		pr_debug(DRV_NAME ":%s(): bamdma sps ep freed.\n", __func__);
 	}
-		else {
+	if ((channel_dev->ep.gsi_valid == true) ||
+	    (channel_dev->ep.sps != NULL)) {
 		res = ipa_sys_teardown(channel_dev->ipa_client_hdl);
 		if (res) {
 			pr_err(DRV_NAME
@@ -3588,7 +3587,7 @@ void destroy_channel_devices(void)
 				":%s():-- num_rx_channels = %d --\n",
 				__func__, ipa_test->num_rx_channels);
 		destroy_channel_device
-		(from_ipa_devs[--ipa_test->num_rx_channels]);
+			(from_ipa_devs[--ipa_test->num_rx_channels]);
 	}
 }
 
