@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2014-2016, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2014-2017, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -71,6 +71,8 @@ const char *ipa_hw_type_name[] = {
 	"Unused",
 	"3.0",
 	"3.1",
+	"3.5",
+	"3.5.1",
 	"MAX"
 };
 
