@@ -1,5 +1,7 @@
 ifneq (,$(filter $(QCOM_BOARD_PLATFORMS),$(TARGET_BOARD_PLATFORM)))
 ifneq (,$(filter arm aarch64 arm64, $(TARGET_ARCH)))
+ifneq ($(call is-board-platform,msmskunk),true)
+ifneq ($(call is-board-platform,sdm845),true)
 LOCAL_PATH := $(call my-dir)
 commonSources :=
 
