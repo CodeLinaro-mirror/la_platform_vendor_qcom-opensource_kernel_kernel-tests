@@ -1,7 +1,6 @@
 ifneq (,$(filter $(QCOM_BOARD_PLATFORMS),$(TARGET_BOARD_PLATFORM)))
 ifneq (,$(filter arm aarch64 arm64, $(TARGET_ARCH)))
 ifneq ($(call is-board-platform,msmskunk),true)
-ifneq ($(call is-board-platform,sdm845),true)
 LOCAL_PATH := $(call my-dir)
 commonSources :=
 
@@ -51,5 +50,6 @@ endef
 ETC_FILE_LIST := msmtita_cats.txt msm8937_cats.txt msm8909_cats.txt msm8939_cats.txt msm8916_cats.txt msm8974_bfb.txt msm8226_bfb.txt apq8084_bfb.txt apq8084_lpae_bfb.txt mpq8092_bfb.txt msmsama_bfb.txt msm8994_bfb.txt msm8992_bfb.txt README.txt
 $(foreach TEST,$(ETC_FILE_LIST),$(eval $(call ADD_TEST,$(TEST))))
 
+endif
 endif
 endif
