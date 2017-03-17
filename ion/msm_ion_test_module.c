@@ -1,4 +1,4 @@
-/* Copyright (c) 2012-2015, The Linux Foundation. All rights reserved.
+/* Copyright (c) 2012-2015, 2017 The Linux Foundation. All rights reserved.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 and
@@ -30,6 +30,12 @@
 
 #define ION_TEST_DEV_NAME "msm_ion_test"
 #define CLIENT_NAME "ion_test_client"
+
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(4,8,0))
+#define _ion_import_dma_buf ion_import_dma_buf
+#else
+#define _ion_import_dma_buf ion_import_dma_buf_fd
+#endif
 
 struct msm_ion_test {
 	struct ion_client *ion_client;
@@ -284,7 +290,7 @@ static long ion_test_ioctl(struct file *file, unsigned cmd, unsigned long arg)
 		if (copy_from_user(test_data, (void __user *)arg,
 						sizeof(struct ion_test_data)))
 			return -EFAULT;
-		ion_test->ion_handle = ion_import_dma_buf(ion_test->ion_client,
+		ion_test->ion_handle = _ion_import_dma_buf(ion_test->ion_client,
 							test_data->shared_fd);
 		if (IS_ERR_OR_NULL(ion_test->ion_handle)) {
 			ret = -EIO;
