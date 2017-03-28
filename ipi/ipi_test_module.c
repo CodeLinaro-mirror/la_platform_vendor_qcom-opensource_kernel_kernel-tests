@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2014, 2016, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2014, 2016-2017, The Linux Foundation. All rights reserved.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 and
@@ -242,7 +242,8 @@ static ssize_t ipitest_read(struct file *file,
 		char __user *user_buf, size_t count, loff_t *ppos)
 {
 	char *buff;
-	int desc, i, j, k, ret;
+	int i, j, k, ret;
+	int desc = 0;
 
 	buff = kmalloc(PRINT_BUFF_MAXSIZE, GFP_KERNEL);
 	if (!buff)
