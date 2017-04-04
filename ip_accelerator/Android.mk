@@ -2,7 +2,11 @@ ifeq (1,$(filter 1,$(shell echo "$$(( $(PLATFORM_SDK_VERSION) <= 22 ))" )))
 ifeq ($(call is-vendor-board-platform,QCOM),true)
 ifneq (, $(filter aarch64 arm arm64, $(TARGET_ARCH)))
 
+ifeq ($(TARGET_SUPPORTS_WEARABLES),true)
+DLKM_DIR := $(BOARD_DLKM_DIR)
+else
 DLKM_DIR := device/qcom/common/dlkm
+endif
 LOCAL_PATH := $(call my-dir)
 
 include $(CLEAR_VARS)

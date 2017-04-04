@@ -9,6 +9,10 @@ include $(BUILD_COPY_HEADERS)
 
 LOCAL_MODULE      := msm_sps_test_module.ko
 LOCAL_MODULE_TAGS := eng
+ifeq ($(TARGET_SUPPORTS_WEARABLES),true)
+include $(TOP)/device/qcom/msm8909w/common/dlkm/AndroidKernelModule.mk
+else
 include $(TOP)/device/qcom/common/dlkm/AndroidKernelModule.mk
+endif
 
 endif

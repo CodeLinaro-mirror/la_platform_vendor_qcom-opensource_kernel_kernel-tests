@@ -5,7 +5,11 @@ ifeq ($(call is-board-platform-in-list,msm8998),true)
 LOCAL_PATH := $(call my-dir)
 
 # the dlkm
+ifeq ($(TARGET_SUPPORTS_WEARABLES),true)
+DLKM_DIR   := $(BOARD_DLKM_DIR)
+else
 DLKM_DIR   := device/qcom/common/dlkm
+endif
 
 include $(CLEAR_VARS)
 LOCAL_MODULE      := spcom_ktest.ko

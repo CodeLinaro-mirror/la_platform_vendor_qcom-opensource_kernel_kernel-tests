@@ -5,7 +5,11 @@ LOCAL_PATH := $(call my-dir)
 
 # the dlkm
 include $(CLEAR_VARS)
+ifeq ($(TARGET_SUPPORTS_WEARABLES),true)
+DLKM_DIR               := $(BOARD_DLKM_DIR)
+else
 DLKM_DIR		:= device/qcom/common/dlkm
+endif
 LOCAL_MODULE		:= msm_watchdog_test_module.ko
 LOCAL_MODULE_TAGS	:= debug
 include $(DLKM_DIR)/AndroidKernelModule.mk

@@ -6,7 +6,11 @@ LOCAL_PATH := $(call my-dir)
 commonSources :=
 
 # the dlkm
+ifeq ($(TARGET_SUPPORTS_WEARABLES),true)
+DLKM_DIR   := $(BOARD_DLKM_DIR)
+else
 DLKM_DIR   := device/qcom/common/dlkm
+endif
 
 include $(CLEAR_VARS)
 LOCAL_SRC_FILES += msm_ion_test_module.c compat_msm_ion_test_module.c

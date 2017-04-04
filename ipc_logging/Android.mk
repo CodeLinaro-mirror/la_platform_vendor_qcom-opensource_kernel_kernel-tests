@@ -4,7 +4,11 @@ LOCAL_PATH := $(call my-dir)
 commonSources :=
 
 #the DLKM
+ifeq ($(TARGET_SUPPORTS_WEARABLES),true)
+DLKM_DIR   := $(BOARD_DLKM_DIR)
+else
 DLKM_DIR   := device/qcom/common/dlkm
+endif
 
 include $(CLEAR_VARS)
 LOCAL_MODULE      := ipc_logging_test.ko
