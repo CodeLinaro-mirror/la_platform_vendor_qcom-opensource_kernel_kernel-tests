@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2016, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2016-2017, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -95,7 +95,7 @@ static void print_text(char *intro_message, unsigned char *text_addr,
 {
 	unsigned int   i;
 
-	printf("%s @ address = 0x%p\n", intro_message, text_addr);
+	printf("%s @ address = %pK\n", intro_message, text_addr);
 	for (i = 0;  i < size;  i++) {
 		printf("%2x ", text_addr[i]);
 		if ((i & 0xf) == 0xf)
@@ -304,7 +304,7 @@ static int qcedev_cipher_pmem_speedtest(int fd, int packet_size,
 	printf("\n\n");
 	printf("---------------------------------------------------\n");
 	printf("cipher_pmem_speedtest packet_size  = 0x%x\n", packet_size);
-	printf("pmem_fd = 0x%x   src = 0x%p\n", pmem_fd, pmem_src);
+	printf("pmem_fd = 0x%x   src = %pK\n", pmem_fd, pmem_src);
 	printf("---------------------------------------------------\n");
 
 
@@ -479,6 +479,7 @@ static int qcedev_sha_vbuf_speedtest(int fd, int packet_size,
 	for (i = 0; i < NUM_ITERATIONS; i++)
 		sha_time_record[i] = 0;
 
+	memset(&req, 0, sizeof(req));
 	req.data[0].vaddr = &test_128K[0];
 	req.data[0].len = packet_size;
 	req.data_len = packet_size;
@@ -865,8 +866,12 @@ static int qcedev_cipher_pmem_single_sg_test(int fd,
 		printf("\n\n");
 		printf("---------------------------------------------------\n");
 		printf("qcedev_cipher_pmem_single_test fd=0x%x\n", fd);
-		printf("pmem_fd=0x%x src=0x%p\n", pmem_fd, src);
+		printf("pmem_fd=0x%x src=%pK\n", pmem_fd, src);
 		printf("---------------------------------------------------\n");
+	}
+	if (!data_src ||!data_dst ||!src ||!iv) {
+		printf("qcedev_cipher_pmem_single_sg_test: NULL pointer\n");
+		return 0;
 	}
 	/* copy original data for verification of enc/dec */
 	memcpy(&vbuf_src[0], data_src, len);
@@ -957,7 +962,7 @@ static int qcedev_cipher_pmem_mult_sg_test(int fd,
 		printf("\n\n");
 		printf("---------------------------------------------------\n");
 		printf("qcedev_cipher_pmem_mult_sg_test fd=0x%x\n", fd);
-		printf("pmem_fd=0x%x src=0x%p\n", pmem_fd, src);
+		printf("pmem_fd=0x%x src=%pK\n", pmem_fd, src);
 		printf("---------------------------------------------------\n");
 	}
 	memset(req.enckey, 0, 32);
@@ -1066,7 +1071,7 @@ static int qcedev_cipher_pmem_mult_sg_large_buf_test(int fd,
 		printf("---------------------------------------------------\n");
 		printf("qcedev_cipher_pmem_mult_sg_large_buf_test fd=0x%x\n",
 								fd);
-		printf("pmem_fd=0x%x src=0x%p\n", pmem_fd, src);
+		printf("pmem_fd=0x%x src=%pK\n", pmem_fd, src);
 		printf("---------------------------------------------------\n");
 	}
 	memset(req.enckey, 0, 32);
@@ -1319,6 +1324,11 @@ static int qcedev_cipher_vbuf_mult_sg_test(int fd,
 	memset(&test_128K_verify[0], 0xFF, 0x1000);
 	memcpy(&test_128K_verify[0], &vbuf_src[0], 200 + sg_size2);
 
+	if (no_key) {
+		req.op = QCEDEV_OPER_DEC_NO_KEY;
+		req.encklen = 0;
+		memset(req.enckey, 0, 32);
+	}
 
 	qcedev_set_iv(&req, iv, 16, mode);
 	req.byteoffset = 0;
@@ -1416,13 +1426,11 @@ static int qcedev_cipher_vbuf_single_sg_test(int fd,
 	req.vbuf.dst[0].vaddr = req.vbuf.src[0].vaddr ;
 	req.vbuf.dst[0].len = req.data_len;
 
-	if (offset) {
-		if (verbose) {
-			printf("Encrypted data starts at offset 0x%x\n",
-								offset);
-			print_text("Modified Encrypted data\n",
-				(unsigned char *)data_dst, req.data_len);
-		}
+	if (verbose) {
+		printf("Encrypted data starts at offset 0x%x\n",
+							offset);
+		print_text("Modified Encrypted data\n",
+			(unsigned char *)data_dst, req.data_len);
 	}
 	req.op = QCEDEV_OPER_DEC;
 	qcedev_set_iv(&req, iv, 16, mode);
@@ -1456,6 +1464,7 @@ static int qcedev_cipher_vbuf_single_sg_test(int fd,
 static int qcedev_get_SHA(struct qcedev_sha_op_req *req, int fd, int alg)
 {
 	uint8_t digest[QCEDEV_MAX_SHA_DIGEST];
+	uint8_t print_diglen = 0;
 	memset(&digest[0], 0, QCEDEV_MAX_SHA_DIGEST);
 	memset(&req->digest[0], 0, QCEDEV_MAX_SHA_DIGEST);
 	req->alg = alg;
@@ -1468,9 +1477,12 @@ static int qcedev_get_SHA(struct qcedev_sha_op_req *req, int fd, int alg)
 	memset(&req->digest[0], 0, QCEDEV_MAX_SHA_DIGEST);
 
 	ioctl(fd, QCEDEV_IOCTL_GET_SHA_REQ, req);
-	if (verbose || (internal_test_enabled == 1))
+	if (verbose || (internal_test_enabled == 1)) {
+		print_diglen = (req->diglen > QCEDEV_MAX_SHA_DIGEST) ?
+				QCEDEV_MAX_SHA_DIGEST : req->diglen;
 		print_text("Calculated Digest", (unsigned char *)&req->digest,
-						req->diglen);
+						print_diglen);
+	}
 
 	if (memcmp(&req->digest[0], &digest[0], QCEDEV_MAX_SHA_DIGEST) == 0) {
 		return 1;
@@ -1494,6 +1506,7 @@ static int qcedev_sha_basic_test(int fd, int alg)
 		printf(" sha_basic_test: fd = 0x%x\n", fd);
 	}
 
+	memset(&req, 0, sizeof(req));
 	req.alg = alg;
 	switch (req.alg) {
 	case QCEDEV_ALG_SHA1:
@@ -1623,6 +1636,7 @@ static int qcedev_CMAC_basic_test(int fd)
 	}
 	num_tv = (sizeof(aes_cmac_tv))/(sizeof(struct test_vector));
 
+	memset(&req, 0, sizeof(req));
 	for (i = 0; i < num_tv; i++) {
 		req.alg = QCEDEV_ALG_AES_CMAC ;
 		req.data[0].vaddr = (uint8_t *)aes_cmac_tv[i].input;
@@ -1677,16 +1691,15 @@ static int qcedev_SHA1_SHA256_multiple_of_64b(int fd)
 		printf(" qcedev_SHA1_SHA256_x64: fd = 0x%x\n", fd);
 		printf("---------------------------------------------------\n");
 	}
+	memset(&req, 0, sizeof(req));
 	req.data[0].vaddr = &PlainText_90[0];
 	req.data[0].len = 0x80;
 	req.data_len = 0x80;
 	req.diglen = 0;
 	req.entries = 1;
 
-	qcedev_get_SHA(&req, fd, QCEDEV_ALG_SHA1);
-	qcedev_get_SHA(&req, fd, QCEDEV_ALG_SHA256);
-
-	return 1;
+	return qcedev_get_SHA(&req, fd, QCEDEV_ALG_SHA1) &
+		qcedev_get_SHA(&req, fd, QCEDEV_ALG_SHA256);
 }
 
 static int qcedev_SHA1_SHA256_multi_updates(int fd)
@@ -1700,7 +1713,7 @@ static int qcedev_SHA1_SHA256_multi_updates(int fd)
 		printf("qcedev_SHA1_SHA256_xupdates: fd = 0x%x\n", fd);
 		printf("---------------------------------------------------\n");
 	}
-	memset(&req.digest[0], 0, QCEDEV_MAX_SHA_DIGEST);
+	memset(&req, 0, sizeof(req));
 	req.data[0].vaddr = &PlainText_90[0];
 	req.data[0].len = 0x50;
 	req.data_len = 0x50;
@@ -1719,7 +1732,7 @@ static int qcedev_SHA1_SHA256_multi_updates(int fd)
 
 	ioctl(fd, QCEDEV_IOCTL_SHA_FINAL_REQ, &req);
 
-	memset(&req0.digest[0], 0, QCEDEV_MAX_SHA_DIGEST);
+	memset(&req0, 0, sizeof(req0));
 	req0.data[0].vaddr = &PlainText_90[0];
 	req0.data[0].len = 0x90;
 	req0.data_len = 0x90;
@@ -1768,7 +1781,7 @@ static int qcedev_SHA_test_32KB_plus(int fd, int alg)
 		test_128K[i] = i % 255;
 
 	/*********************************************************************/
-	memset(&req.digest[0], 0, QCEDEV_MAX_SHA_DIGEST);
+	memset(&req, 0, sizeof(req));
 	req.data[0].vaddr = &test_128K[0];
 	req.data[0].len = 38;
 	req.data[1].vaddr = &test_128K[38];
@@ -1783,7 +1796,7 @@ static int qcedev_SHA_test_32KB_plus(int fd, int alg)
 	memcpy(&digest[0], &req.digest[0], QCEDEV_MAX_SHA_DIGEST);
 
 	/*********************************************************************/
-	memset(&req.digest[0], 0, QCEDEV_MAX_SHA_DIGEST);
+	memset(&req, 0, sizeof(req));
 	req.data[0].vaddr = &test_128K[0];
 	req.data[0].len = 34525 ;
 	req.data[1].vaddr = &test_128K[34525];
@@ -1802,7 +1815,7 @@ static int qcedev_SHA_test_32KB_plus(int fd, int alg)
 	}
 
 	/*********************************************************************/
-	memset(&req.digest[0], 0, QCEDEV_MAX_SHA_DIGEST);
+	memset(&req, 0, sizeof(req));
 	req.data[0].vaddr = &test_128K[0];
 	req.data[0].len = _32K + 30 ;
 	req.data[1].vaddr = &test_128K[_32K + 30];
@@ -1817,7 +1830,7 @@ static int qcedev_SHA_test_32KB_plus(int fd, int alg)
 	memcpy(&digest[0], &req.digest[0], QCEDEV_MAX_SHA_DIGEST);
 
 	/*********************************************************************/
-	memset(&req.digest[0], 0, QCEDEV_MAX_SHA_DIGEST);
+	memset(&req, 0, sizeof(req));
 	req.data[0].vaddr = &test_128K[0];
 	req.data[0].len = _32K + 30 ;
 	req.data[1].vaddr = &test_128K[_32K + 30];
@@ -1850,7 +1863,7 @@ static int qcedev_SHA_test_32KB_plus(int fd, int alg)
 	}
 
 	/*********************************************************************/
-	memset(&req.digest[0], 0, QCEDEV_MAX_SHA_DIGEST);
+	memset(&req, 0, sizeof(req));
 	req.data[0].vaddr = &test_128K[0];
 	req.data[0].len = _32K * 4 ;
 	req.data_len = _32K * 4;
@@ -1870,6 +1883,7 @@ static int qcedev_SHA_test_32KB_plus(int fd, int alg)
 	}
 
 	/*********************************************************************/
+	memset(&req0, 0, sizeof(req0));
 	req0.data[0].vaddr = &test_128K[0];
 	req0.data[0].len = _16K;
 	req0.data_len = _16K;
@@ -1877,7 +1891,6 @@ static int qcedev_SHA_test_32KB_plus(int fd, int alg)
 	req0.entries = 1;
 	req0.alg = alg;
 
-	memset(&req0.digest[0], 0, QCEDEV_MAX_SHA_DIGEST);
 	ioctl(fd, QCEDEV_IOCTL_SHA_INIT_REQ, &req0);
 
 	for (i = 0; i < 8; i++) {
@@ -1924,7 +1937,7 @@ static int qcedev_sha_adversarial_test(int fd)
 		printf(" qcedev_sha_adverserial_test: fd = 0x%x\n", fd);
 		printf("---------------------------------------------------\n");
 	}
-	memset(&req.digest[0], 0, QCEDEV_MAX_SHA_DIGEST);
+	memset(&req, 0, sizeof(req));
 	req.data[0].vaddr =  &PlainText_90[0];
 	req.data[0].len = 0x90;
 	req.data_len = 0x00;
@@ -2498,6 +2511,7 @@ static int qcedev_sha1_pthread_test(int fd)
 		printf("Failed to allocate memory for req buffer\n");
 		return -1;
 	}
+	memset(req, 0, sizeof(*req));
 
 	num_tv = (sizeof(sha1_tv))/(sizeof(struct test_vector));
 	for (i = 0; i < num_tv; i++) {
@@ -2581,21 +2595,17 @@ static void *test_thread(void *arg)
 	}
 
 	errors =  basic_thread_test(fd, thread_num, &iteration);
-	if (errors)
+	if (errors) {
 		pthread_exit(&errors);
-
-	close(fd);
-
-	if (errors)
 		printf("Thread %d failed at iteration %d\n",
 				thread_num, iteration);
-
-	pthread_exit(&errors);
+	}
+	close(fd);
 
 	return NULL;
 }
 
-static int stress_test_thread(char *name)
+static int stress_test_thread(void)
 {
 	int i, rc, thread_errs, errors = 0;
 	static pthread_t threads[8];
@@ -2773,11 +2783,10 @@ int internal_test(int argc, char **argv)
 	int i = 0;
 	int iuf = 0;
 	enum qcedev_cipher_alg_enum alg = 0;
-	enum qcedev_cipher_alg_enum sha_alg = 0;
+	enum qcedev_sha_alg_enum sha_alg = 0;
 	enum qcedev_cipher_mode_enum mode = 0;
 
-
-	if (!argv[0]) {
+	if (argc < 0 ||!argv[0]) {
 		internal_test_menu();
 		return 0;
 	}
@@ -2883,7 +2892,7 @@ int internal_test(int argc, char **argv)
 		break;
 
 	case 15:
-		stress_test_thread("MultiThread");
+		stress_test_thread();
 		break;
 
 	case 16:
