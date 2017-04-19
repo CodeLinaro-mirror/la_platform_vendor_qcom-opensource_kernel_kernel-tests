@@ -38,6 +38,13 @@
 #include <sys/poll.h>
 #include <limits.h>
 
+#ifdef USE_GLIB
+#include <glib.h>
+#define strlcpy g_strlcpy
+#endif
+
+#define UNUSED(x)	(x)
+
 /* Local defines */
 #ifndef min
 	#define min(a,b) (((a)>(b))?(b):(a))
@@ -374,6 +381,7 @@ static int repeat_test(void)
 
 static void *rep_threadfn(void *thargs)
 {
+	UNUSED(thargs);
 	int ret = 0;
 	ret = nominal();
 
@@ -426,9 +434,9 @@ static int continuous_test(void)
 	return rc;
 }
 
-static unsigned int parse_command(int argc, char *const argv[])
+static int parse_command(int argc, char *const argv[])
 {
-	unsigned int ret = 0;
+	int ret = 0;
 	int help_cmd = 0;
 	int command = 0;
 
@@ -454,8 +462,13 @@ static unsigned int parse_command(int argc, char *const argv[])
 				ret |= 1 << CONTINUOUS;
 				break;
 			case 'd':
-				strncpy (input_device_name, optarg, sizeof(input_device_name));
-				ret = 1 << NOMINAL;
+				if (strlcpy (input_device_name, optarg, sizeof(input_device_name))
+					>= sizeof(input_device_name)) {
+					printf("Input device name size %zu is too long\n",
+						strlen(optarg));
+					ret = EXIT_BAD_PARAMETER;
+				} else
+					ret = 1 << NOMINAL;
 				break;
 			case 'h':
 			default:
@@ -474,17 +487,26 @@ static unsigned int parse_command(int argc, char *const argv[])
 int main(int argc, char **argv)
 {
 	int exitval = EXIT_NO_ERRROR;
-	unsigned int test_mask;
+	int test_mask;
 	bool pass_test = TRUE;
 	int pass_itr;
 	int rc = 0;
 	int i;
 
-	strncpy(input_device_name, RANDOM_DEVICE, sizeof(RANDOM_DEVICE));
+	if (strlcpy(input_device_name, RANDOM_DEVICE, sizeof(input_device_name))
+		>= sizeof(input_device_name)) {
+		printf("RANDOM_DEVICE size %zu is too long\n",
+				sizeof(RANDOM_DEVICE));
+		return EXIT_BAD_PARAMETER;
+	}
 
 	title();
 
 	test_mask = parse_command(argc, argv);
+	if (test_mask < 0) {
+		printf("failed to parse command\n");
+		return EXIT_BAD_PARAMETER;
+	}
 
 	for (i = 0; i < LAST_TEST; i++) {
 		/* Look for the test that was selected */
