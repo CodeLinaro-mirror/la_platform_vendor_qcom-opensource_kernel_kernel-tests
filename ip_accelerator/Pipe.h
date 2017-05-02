@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2014, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2014, 2017, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -57,6 +57,8 @@ public:
 	/* see Constants.h for nClientType / eConfiguration */
 	Pipe(enum ipa_client_type nClientType,
 		  IPATestConfiguration eConfiguration);
+	/* exception pipe Ctor */
+	Pipe(IPATestConfiguration eConfiguration);
 	~Pipe();
 
 	/*In this method the actual inode openning will occur.*/
@@ -136,6 +138,8 @@ private:
 	bool        m_bInitialized;
 	IPATestConfiguration m_eConfiguration;
 	/*The Pipes configuration env*/
+	bool m_ExceptionPipe;
+	/* Is this the exception pipe */
 
 };
 
