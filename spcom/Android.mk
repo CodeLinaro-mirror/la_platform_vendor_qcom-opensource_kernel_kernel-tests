@@ -1,6 +1,6 @@
 # verify it isn't a simulator build
 ifeq ($(call is-vendor-board-platform,QCOM),true)
-ifeq ($(call is-board-platform-in-list,msm8998),true)
+ifeq ($(call is-board-platform-in-list,msm8998 apq8098_latv),true)
 
 LOCAL_PATH := $(call my-dir)
 
