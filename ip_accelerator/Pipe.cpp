@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2014-2015, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2014-2015, 2017, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -48,8 +48,15 @@ Pipe::Pipe(enum ipa_client_type nClientType,
 		IPATestConfiguration eConfiguration) :
 		m_Fd(-1), m_nHeaderLengthRemove(0),
 		m_nHeaderLengthAdd(0), m_pHeader(NULL), m_pInodePath(NULL),
-		m_bInitialized(false) {
+		m_bInitialized(false), m_ExceptionPipe(false) {
 	m_nClientType = nClientType;
+	m_eConfiguration = eConfiguration;
+}
+
+Pipe::Pipe(IPATestConfiguration eConfiguration) :
+	m_Fd(-1), m_nHeaderLengthRemove(0),
+	m_nHeaderLengthAdd(0), m_pHeader(NULL), m_pInodePath(NULL),
+	m_bInitialized(false), m_ExceptionPipe(true) {
 	m_eConfiguration = eConfiguration;
 }
 
@@ -276,26 +283,25 @@ void Pipe::SetSpecificClientParameters(
 		}
 		break;
 	case IPA_TEST_CONFIFURATION_7:
-		switch (nClientType) {
-		case IPA_CLIENT_TEST_PROD:
-			m_pInodePath = CONFIG_7_FROM_USB1_TO_IPA;
-			m_nHeaderLengthAdd = 0;
-			m_nHeaderLengthRemove = 0;
-			m_pHeader = NULL;
-			LOG_MSG_INFO(
-					"Setting parameters for FROM_USB1_TO_IPA - no header addition/removal");
-			break;
-		case IPA_CLIENT_MAX:
+		if (m_ExceptionPipe) {
 			m_pInodePath = CONFIG_7_FROM_IPA_TO_A5_EXCEPTION;
 			m_nHeaderLengthAdd = 0; //No send
 			m_nHeaderLengthRemove = 8; //A5Mux header size without retained source header
 			m_pHeader = NULL; //No header to send
 			LOG_MSG_INFO("Setting parameters for A5_Exception ");
 			break;
-		default:
+		}
+
+		if (nClientType == IPA_CLIENT_TEST_PROD) {
+			m_pInodePath = CONFIG_7_FROM_USB1_TO_IPA;
+			m_nHeaderLengthAdd = 0;
+			m_nHeaderLengthRemove = 0;
+			m_pHeader = NULL;
+			LOG_MSG_INFO(
+					"Setting parameters for FROM_USB1_TO_IPA - no header addition/removal");
+		} else {
 			LOG_MSG_INFO("IPA_TEST_CONFIFURATION_7 switch in default "
 			"nClientType = %d is not supported ", nClientType);
-			break;
 		}
 		break;
 	case IPA_TEST_CONFIGURATION_8:
