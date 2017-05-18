@@ -3,7 +3,11 @@ ifneq (,$(filter arm aarch64 arm64, $(TARGET_ARCH)))
 LOCAL_PATH := $(call my-dir)
 
 # the dlkm
+ifeq ($(TARGET_SUPPORTS_WEARABLES),true)
+DLKM_DIR   := $(BOARD_DLKM_DIR)
+else
 DLKM_DIR   := device/qcom/common/dlkm
+endif
 
 include $(CLEAR_VARS)
 LOCAL_MODULE      := the_memory_prof_module.ko

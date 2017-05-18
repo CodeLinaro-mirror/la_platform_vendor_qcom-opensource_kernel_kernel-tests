@@ -5,7 +5,11 @@ ifneq ($(wildcard kernel/drivers/soc/qcom/bam_dmux_private.h),)
 LOCAL_PATH := $(call my-dir)
 
 # the dlkm
+ifeq ($(TARGET_SUPPORTS_WEARABLES),true)
+DLKM_DIR   := $(BOARD_DLKM_DIR)
+else
 DLKM_DIR   := device/qcom/common/dlkm
+endif
 
 include $(CLEAR_VARS)
 LOCAL_MODULE      := bam_dmux_loopback.ko

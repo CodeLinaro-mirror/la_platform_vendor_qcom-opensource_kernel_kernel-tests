@@ -1,11 +1,15 @@
 # verify it isn't a simulator build
 ifeq ($(call is-vendor-board-platform,QCOM),true)
-ifeq ($(call is-board-platform-in-list,msm8998),true)
+ifeq ($(call is-board-platform-in-list,msm8998 apq8098_latv),true)
 
 LOCAL_PATH := $(call my-dir)
 
 # the dlkm
+ifeq ($(TARGET_SUPPORTS_WEARABLES),true)
+DLKM_DIR   := $(BOARD_DLKM_DIR)
+else
 DLKM_DIR   := device/qcom/common/dlkm
+endif
 
 include $(CLEAR_VARS)
 LOCAL_MODULE      := spcom_ktest.ko

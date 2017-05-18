@@ -151,10 +151,16 @@ static void creat_hrtimer_debugfs(void)
 
 static enum hrtimer_restart my_hrtimer_callback(struct hrtimer *timer)
 {
+#ifdef CONFIG_TIMER_STATS
 	pr_debug("hrtimer_callback: Jiffies (%lu).  Process Name(%s) PID(%d) timer expired: %lu\n",
 			jiffies, timer->start_comm,
 			timer->start_pid,
 			(unsigned long)ktime_to_us(timer->_softexpires));
+#else
+	pr_debug("hrtimer_callback: Jiffies (%lu).  timer expired: %lu\n",
+			jiffies,
+			(unsigned long)ktime_to_us(timer->_softexpires));
+#endif
 	atomic_dec(&counter);
 	return HRTIMER_NORESTART;
 }

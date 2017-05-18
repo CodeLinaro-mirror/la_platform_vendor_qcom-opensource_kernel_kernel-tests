@@ -5,7 +5,11 @@ LOCAL_PATH := $(call my-dir)
 commonSources :=
 
 # the dlkm
+ifeq ($(TARGET_SUPPORTS_WEARABLES),true)
+DLKM_DIR   := $(BOARD_DLKM_DIR)
+else
 DLKM_DIR   := device/qcom/common/dlkm
+endif
 
 include $(CLEAR_VARS)
 LOCAL_MODULE      := msm_iommu_test_module.ko

@@ -11,7 +11,11 @@ ifneq ($(wildcard $(KERNEL_PATH)/include/soc/qcom/tracer_pkt.h),)
 LOCAL_PATH := $(call my-dir)
 
 # the dlkm
+ifeq ($(TARGET_SUPPORTS_WEARABLES),true)
+DLKM_DIR   := $(BOARD_DLKM_DIR)
+else
 DLKM_DIR   := device/qcom/common/dlkm
+endif
 
 include $(CLEAR_VARS)
 LOCAL_MODULE      := glink_test.ko
