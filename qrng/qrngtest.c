@@ -235,7 +235,8 @@ static int nominal(void)
 			goto exit;
 		}
 		if (exitval == EXIT_TIMED_OUT_READING_DEVICE) {
-			printf("\nTimed out reading data!\n");
+			if (verbose)
+				printf("\nTimed out reading data!\n");
 			goto exit;
 		}
 
@@ -385,7 +386,7 @@ static void *rep_threadfn(void *thargs)
 	int ret = 0;
 	ret = nominal();
 
-	if (ret)
+	if (ret && verbose)
 		printf("\nError : %d\n", ret);
 
 	return NULL;
