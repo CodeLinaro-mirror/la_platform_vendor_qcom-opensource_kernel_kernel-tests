@@ -191,13 +191,14 @@ static void glink_loopback_xprt_copy_from_smem(void *dest, size_t num_bytes)
 	union fifo_mem *temp_src = (union fifo_mem *)smem_item_addr;
 	uintptr_t mask = sizeof(union fifo_mem) - 1;
 
-	if (unlikely(!smem_item_addr))
+	if (unlikely(!smem_item_addr)) {
 		return;
+	}
 
-		if (!temp_src || !temp_dst) {
-			GLX_ERR("%s: %p %p\n", __func__, temp_src, temp_dst);
-			return;
-		}
+        if (!temp_src || !temp_dst) {
+	        GLX_ERR("%s: %p %p\n", __func__, temp_src, temp_dst);
+	        return;
+	}
 
 	GLX_INFO("%s: Copying %zu bytes from SMEM\n", __func__, num_bytes);
 	while ((uintptr_t)temp_src & mask && num_bytes) {
