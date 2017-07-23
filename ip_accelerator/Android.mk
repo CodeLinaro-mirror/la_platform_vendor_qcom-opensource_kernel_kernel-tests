@@ -67,8 +67,8 @@ LOCAL_SRC_FILES   := \
 		HeaderProcessingContextTestFixture.cpp \
 		HeaderProcessingContextTests.cpp \
 		FilteringEthernetBridgingTestFixture.cpp \
-		FilteringEthernetBridgingTests.cpp
-
+		FilteringEthernetBridgingTests.cpp \
+		NatTest.cpp
 LOCAL_SHARED_LIBRARIES := \
 	libc++
 

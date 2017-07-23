@@ -222,6 +222,7 @@ AC_CONFIG_FILES([
 	v4l2apps/Makefile
 	watchdog/Makefile
 	ip_accelerator/Makefile
+	ip_accelerator/ipanat/src/Makefile
 	hrtimer/Makefile
 	ktime/Makefile
 	swp/Makefile

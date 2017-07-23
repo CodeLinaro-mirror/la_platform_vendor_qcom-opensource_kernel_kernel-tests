@@ -73,6 +73,7 @@ const char *ipa_hw_type_name[] = {
 	"3.1",
 	"3.5",
 	"3.5.1",
+	"4.0",
 	"MAX"
 };
 
