@@ -4,6 +4,7 @@ EXTRA_CFLAGS	 = -DDEBUG
 AM_CXXFLAGS = -Wall -Wundef -Wno-trigraphs -Werror
 #AM_CXXFLAGS += -I./../../../../../../../../kernel/include
 
+SUBDIRS = ipanat/src
 module = ipa_test_module.ko
 kmake  = $(MAKE) $(KERNEL_FLAGS) -C $(KERNEL_DIR) M=$(CURDIR)
 
@@ -25,11 +26,14 @@ if USE_GLIB
     ip_accelerator_LDFLAGS = -lpthread @GLIB_LIBS@
 endif
 
+requiredlibs = ipanat/src/libipanat.a
+
 if HAVE_LIBXML
-requiredlibs =  ${LIBXML_LIB} -lxml2
-ip_accelerator_LDADD = $(requiredlibs)
+requiredlibs +=  ${LIBXML_LIB} -lxml2
 AM_CXXFLAGS += ${LIBXML_CFLAGS} -DHAVE_LIBXML
 endif
+
+ip_accelerator_LDADD =  $(requiredlibs)
 
 ip_acceleratordir            = $(prefix)/ip_accelerator
 ip_accelerator_PROGRAMS      = ip_accelerator
@@ -71,4 +75,5 @@ ip_accelerator_SOURCES =\
 		HeaderProcessingContextTests.cpp \
 		FilteringEthernetBridgingTestFixture.cpp \
 		FilteringEthernetBridgingTests.cpp \
+		NatTest.cpp \
 		main.cpp
