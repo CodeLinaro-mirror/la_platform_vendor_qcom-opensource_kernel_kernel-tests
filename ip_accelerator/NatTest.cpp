@@ -45,6 +45,8 @@ extern "C" {
 #include "ipanat/inc/ipa_nat_drv.h"
 }
 
+#define IPV4_DEBUG_FILE_PATH "/sys/kernel/debug/ipa/ip4_nat"
+
 //IP offsets
 #define IPV4_PROTOCOL_OFFSET (9)
 #define IPV4_IP_CHECKSUM_OFFSET (10)
@@ -237,6 +239,21 @@ public:
 
 	bool Teardown()
 	{
+		FILE* debug_file = fopen(IPV4_DEBUG_FILE_PATH, "r");
+		if (debug_file == NULL)
+		{
+			printf("Failed to open %s\n", IPV4_DEBUG_FILE_PATH);
+		}
+		else
+		{
+			ssize_t result;
+			char c;
+			result = fread(&c, sizeof(c), 1, debug_file);
+			if (result)
+				printf("Failed to read from %s\n", IPV4_DEBUG_FILE_PATH);
+			fclose(debug_file);
+		}
+
 		ipa_nat_del_ipv4_tbl(m_tbl_hdl);
 		m_producer.Close();
 		m_producer2.Close();
@@ -476,7 +493,7 @@ public:
 
 	bool CreateHashableRoutingRules(const char * bypass0)
 	{
-		LOG_MSG_DEBUG("Entering\n");;
+		LOG_MSG_DEBUG("Entering\n");
 		struct ipa_ioc_add_rt_rule *rt_rule0 = 0, *rt_rule1 = 0;
 		struct ipa_rt_rule_add *rt_rule_entry;
 
@@ -526,7 +543,7 @@ public:
 	// This function creates three IPv4 bypass routing entries and commits them.
 	bool CreateThreeIPv4BypassRoutingTables(const char * bypass0, const char * bypass1, const char * bypass2)
 	{
-		LOG_MSG_DEBUG("Entering\n");;
+		LOG_MSG_DEBUG("Entering\n");
 		struct ipa_ioc_add_rt_rule *rt_rule0 = 0, *rt_rule1 = 0, *rt_rule2 = 0;
 		struct ipa_rt_rule_add *rt_rule_entry;
 
@@ -645,7 +662,7 @@ public:
 		bool res = false;
 		bool isSuccess = false;
 
-		LOG_MSG_DEBUG("Entering\n");;
+		LOG_MSG_DEBUG("Entering\n");
 
 		// Add the relevant filtering rules
 		res = AddRules();
@@ -675,7 +692,7 @@ public:
 		// Receive packets from the channels and compare results
 		isSuccess = ReceivePacketsAndCompare();
 
-		LOG_MSG_ERROR("Returning %d\n", isSuccess);
+		LOG_MSG_DEBUG("Returning %d\n", isSuccess);
 
 		return isSuccess;
 	} // Run()
@@ -840,7 +857,8 @@ RoutingDriverWrapper IpaNatBlockTestFixture::m_routing;
 Filtering IpaNatBlockTestFixture::m_filtering;
 
 /*---------------------------------------------------------------------------*/
-/* Test001: Single PDN src NAT test  */
+/* Test001: Single PDN src NAT test					     */
+/* NOTE: other classes are derived from this class - change carefully        */
 /*---------------------------------------------------------------------------*/
 class IpaNatBlockTest001 : public IpaNatBlockTestFixture
 {
@@ -869,7 +887,7 @@ public:
 
 	virtual bool AddRules()
 	{
-		LOG_MSG_DEBUG("Entering\n");;
+		LOG_MSG_DEBUG("Entering\n");
 
 		const char bypass0[20] = "Bypass0";
 		const char bypass1[20] = "Bypass1";
@@ -963,16 +981,6 @@ public:
 		uint16_t port;
 		char flags = 0x18;
 
-		if (
-			(NULL == m_sendBuffer) ||
-			(NULL == m_sendBuffer2) ||
-			(NULL == m_sendBuffer3)
-			)
-		{
-			LOG_MSG_ERROR("was called with NULL Buffers\n");
-			return false;
-		}
-
 		address = htonl(m_target_ip);//193.23.22.1
 		memcpy(&m_sendBuffer[IPV4_DST_ADDR_OFFSET], &address, sizeof(address));
 		port = htons(m_target_port);
@@ -1050,7 +1058,8 @@ public:
 };
 
 /*---------------------------------------------------------------------------*/
-/* Test002: Single PDN dst NAT test  */
+/* Test002: Single PDN dst NAT test					     */
+/* NOTE: other classes are derived from this class - change carefully        */
 /*---------------------------------------------------------------------------*/
 class IpaNatBlockTest002 : public IpaNatBlockTestFixture
 {
@@ -1079,7 +1088,7 @@ public:
 
 	virtual bool AddRules()
 	{
-		LOG_MSG_DEBUG("Entering\n");;
+		LOG_MSG_DEBUG("Entering\n");
 
 		const char bypass0[20] = "Bypass0";
 		const char bypass1[20] = "Bypass1";
@@ -1176,16 +1185,6 @@ public:
 		uint16_t port;
 		char flags = 0x18;
 
-		if (
-			(NULL == m_sendBuffer) ||
-			(NULL == m_sendBuffer2) ||
-			(NULL == m_sendBuffer3)
-			)
-		{
-			LOG_MSG_ERROR("Error : was called with NULL Buffers\n");
-			return false;
-		}
-
 		address = htonl(m_public_ip);//192.23.22.1
 		memcpy(&m_sendBuffer[IPV4_DST_ADDR_OFFSET], &address, sizeof(address));
 		port = htons(m_public_port);
@@ -1264,7 +1263,8 @@ public:
 };
 
 /*---------------------------------------------------------------------------*/
-/* Test003: Multi PDN src NAT test  */
+/* Test003: Multi PDN src NAT test					     */
+/* NOTE: other classes are derived from this class - change carefully        */
 /*---------------------------------------------------------------------------*/
 class IpaNatBlockTest003 : public IpaNatBlockTestFixture
 {
@@ -1300,7 +1300,7 @@ public:
 
 	virtual bool AddRules()
 	{
-		LOG_MSG_DEBUG("Entering\n");;
+		LOG_MSG_DEBUG("Entering\n");
 
 		const char bypass0[20] = "Bypass0";
 		const char bypass1[20] = "Bypass1";
@@ -1453,16 +1453,6 @@ public:
 		uint16_t port;
 		char flags = 0x18;
 
-		if (
-			(NULL == m_sendBuffer) ||
-			(NULL == m_sendBuffer2) ||
-			(NULL == m_sendBuffer3)
-			)
-		{
-			LOG_MSG_ERROR("Error: was called with NULL Buffers\n");
-			return false;
-		}
-
 		//first packet private ip 194.23.22.1 --> public ip 192.23.22.1
 		address = htonl(m_target_ip);//193.23.22.1
 		memcpy(&m_sendBuffer[IPV4_DST_ADDR_OFFSET], &address, sizeof(address));
@@ -1597,7 +1587,8 @@ public:
 };
 
 /*---------------------------------------------------------------------------*/
-/* Test004: Multi PDN dst NAT test  */
+/* Test004: Multi PDN dst NAT test					     */
+/* NOTE: other classes are derived from this class - change carefully        */
 /*---------------------------------------------------------------------------*/
 class IpaNatBlockTest004 : public IpaNatBlockTestFixture
 {
@@ -1633,7 +1624,7 @@ public:
 
 	virtual bool AddRules()
 	{
-		LOG_MSG_DEBUG("Entering\n");;
+		LOG_MSG_DEBUG("Entering\n");
 
 		const char bypass0[20] = "Bypass0";
 		const char bypass1[20] = "Bypass1";
@@ -1786,16 +1777,6 @@ public:
 		uint16_t port;
 		char flags = 0x18;
 
-		if (
-			(NULL == m_sendBuffer) ||
-			(NULL == m_sendBuffer2) ||
-			(NULL == m_sendBuffer3)
-			)
-		{
-			LOG_MSG_ERROR("Error : was called with NULL Buffers\n");
-			return false;
-		}
-
 		//first packet private ip public ip 192.23.22.1 --> 194.23.22.1
 		address = htonl(m_public_ip);//192.23.22.1
 		memcpy(&m_sendBuffer[IPV4_DST_ADDR_OFFSET], &address, sizeof(address));
@@ -1928,7 +1909,7 @@ public:
 };
 
 /*---------------------------------------------------------------------------*/
-/* Test005: Single PDN src metadata replacement NAT test  */
+/* Test005: Single PDN src metadata replacement NAT test		     */
 /*---------------------------------------------------------------------------*/
 class IpaNatBlockTest005 : public IpaNatBlockTestFixture
 {
@@ -1962,7 +1943,7 @@ public:
 
 	virtual bool AddRules()
 	{
-		LOG_MSG_DEBUG("Entering\n");;
+		LOG_MSG_DEBUG("Entering\n");
 
 		const char bypass0[20] = "Bypass0";
 		struct ipa_ioc_get_rt_tbl routing_table0;
@@ -2067,16 +2048,6 @@ public:
 		uint16_t port;
 		char flags = 0x18;
 
-		if (
-			(NULL == m_sendBuffer) ||
-			(NULL == m_sendBuffer2) ||
-			(NULL == m_sendBuffer3)
-			)
-		{
-			LOG_MSG_ERROR("Error : was called with NULL Buffers\n");
-			return false;
-		}
-
 		Load8021QPacket();
 
 		address = htonl(m_target_ip);//193.23.22.1
@@ -2156,7 +2127,7 @@ public:
 };
 
 /*---------------------------------------------------------------------------*/
-/* Test006: Single PDN dst metadata replacement NAT test  */
+/* Test006: Single PDN dst metadata replacement NAT test		     */
 /*---------------------------------------------------------------------------*/
 class IpaNatBlockTest006 : public IpaNatBlockTestFixture
 {
@@ -2190,7 +2161,7 @@ public:
 
 	virtual bool AddRules()
 	{
-		LOG_MSG_DEBUG("Entering\n");;
+		LOG_MSG_DEBUG("Entering\n");
 
 		const char bypass0[20] = "Bypass0";
 		struct ipa_ioc_get_rt_tbl routing_table0;
@@ -2294,16 +2265,6 @@ public:
 		uint32_t address;
 		uint16_t port;
 		char flags = 0x18;
-
-		if (
-			(NULL == m_sendBuffer) ||
-			(NULL == m_sendBuffer2) ||
-			(NULL == m_sendBuffer3)
-			)
-		{
-			LOG_MSG_ERROR("Error : was called with NULL Buffers\n");
-			return false;
-		}
 
 		Load8021QPacket();
 
@@ -2427,7 +2388,7 @@ public:
 
 	virtual bool AddRules()
 	{
-		LOG_MSG_DEBUG("Entering\n");;
+		LOG_MSG_DEBUG("Entering\n");
 
 		const char bypass0[20] = "Bypass0";
 		struct ipa_ioc_get_rt_tbl routing_table0;
@@ -2536,16 +2497,6 @@ public:
 		uint32_t address;
 		uint16_t port;
 		char flags = 0x18;
-
-		if (
-			(NULL == m_sendBuffer) ||
-			(NULL == m_sendBuffer2) ||
-			(NULL == m_sendBuffer3)
-			)
-		{
-			LOG_MSG_ERROR("Error : was called with NULL Buffers\n");
-			return false;
-		}
 
 		address = ntohl(m_public_ip);//5.5.6.120
 		memcpy(&m_sendBuffer[IPV4_DST_ADDR_OFFSET], &address, sizeof(address));
@@ -2705,7 +2656,7 @@ public:
 
 	virtual bool AddRules()
 	{
-		LOG_MSG_DEBUG("Entering\n");;
+		LOG_MSG_DEBUG("Entering\n");
 
 		const char bypass0[20] = "Bypass0";
 		const char bypass1[20] = "Bypass1";
@@ -2847,16 +2798,6 @@ public:
 		uint16_t port;
 		char flags = 0x18;
 
-		if (
-			(NULL == m_sendBuffer) ||
-			(NULL == m_sendBuffer2) ||
-			(NULL == m_sendBuffer3)
-			)
-		{
-			LOG_MSG_ERROR("Error : was called with NULL Buffers\n");
-			return false;
-		}
-
 		//first packet private ip 194.23.22.1 --> public ip 195.23.22.1
 		address = htonl(m_target_ip);//193.23.22.1
 		memcpy(&m_sendBuffer[IPV4_DST_ADDR_OFFSET], &address, sizeof(address));
@@ -2933,7 +2874,7 @@ public:
 };
 
 /*---------------------------------------------------------------------------*/
-/* Test009: Single PDN src NAT delete rule test */
+/* Test009: Single PDN src NAT delete rule test                              */
 /*---------------------------------------------------------------------------*/
 class IpaNatBlockTest009 : public IpaNatBlockTest001
 {
@@ -2942,7 +2883,7 @@ public:
 	{
 		m_name = "IpaNatBlockTest009";
 		m_description =
-			"NAT block test 009 - single PDN src NAT test\
+			"NAT block test 009 - single PDN src NAT rule deletion test\
 		1. Generate and commit three routing tables (only one is used). \
 			Each table contains a single \"bypass\" rule (all data goes to output pipe 0, 1  and 2 (accordingly)) \
 		2. Generate and commit one filtering rule: (DST & Mask Match). \
@@ -2951,18 +2892,12 @@ public:
 		3. generate and commit one NAT rule:\
 			private ip 194.23.22.1 --> public ip 192.23.22.1\
 		4. delete the NAT rule and expect NAT miss";
-		m_private_ip = 0xC2171601; /* 194.23.22.1 */
-		m_private_port = 5678;
-		m_public_ip = 0xC0171601;   /* "192.23.22.1" */
-		m_public_port = 9050;
-		m_target_ip = 0xC1171601; /* 193.23.22.1 */
-		m_target_port = 1234;
 	}
 
 
 	virtual bool AddRules()
 	{
-		LOG_MSG_DEBUG("Entering\n");;
+		LOG_MSG_DEBUG("Entering\n");
 
 		int ret = IpaNatBlockTest001::AddRules();
 		if (!ret) {
@@ -2980,16 +2915,6 @@ public:
 		LOG_MSG_DEBUG("Leaving\n");
 		return true;
 	}// AddRules()
-
-	virtual bool ModifyPackets()
-	{
-		return IpaNatBlockTest001::ModifyPackets();
-	}// ModifyPacktes ()
-
-	virtual bool SendPackets()
-	{
-		return IpaNatBlockTest001::SendPackets();
-	}
 
 	virtual bool ReceivePacketsAndCompare()
 	{
@@ -3043,7 +2968,7 @@ public:
 };
 
 /*---------------------------------------------------------------------------*/
-/* Test010: Single PDN dst NAT rule deletion test  */
+/* Test010: Single PDN dst NAT rule deletion test                            */
 /*---------------------------------------------------------------------------*/
 class IpaNatBlockTest010 : public IpaNatBlockTest002
 {
@@ -3052,7 +2977,7 @@ public:
 	{
 		m_name = "IpaNatBlockTest010";
 		m_description =
-			"NAT block test 002 - single PDN dst NAT test\
+			"NAT block test 010 - single PDN dst NAT rule deletion test\
 		1. Generate and commit three routing tables (only one is used). \
 			Each table contains a single \"bypass\" rule (all data goes to output pipe 0, 1  and 2 (accordingly)) \
 		2. Generate and commit one filtering rule: (DST & Mask Match). \
@@ -3061,18 +2986,12 @@ public:
 		3. generate and commit one NAT rule:\
 			public ip 192.23.22.1 --> private ip 194.23.22.1  \
 			delete rule and verrify NAT miss";
-		m_private_ip = 0xC2171601; /* 194.23.22.1 */
-		m_private_port = 5678;
-		m_public_ip = 0xC0171601;   /* "192.23.22.1" */
-		m_public_port = 9050;
-		m_target_ip = 0xC1171601; /* 193.23.22.1 */
-		m_target_port = 1234;
 	}
 
 
 	virtual bool AddRules()
 	{
-		LOG_MSG_DEBUG("Entering\n");;
+		LOG_MSG_DEBUG("Entering\n");
 
 		int ret = IpaNatBlockTest002::AddRules();
 		if (!ret) {
@@ -3091,15 +3010,945 @@ public:
 		return true;
 	}// AddRules()
 
+	virtual bool ReceivePacketsAndCompare()
+	{
+		size_t receivedSize = 0;
+		bool isSuccess = true;
+
+		// Receive results
+		Byte *rxBuff1 = new Byte[0x400];
+
+		if (NULL == rxBuff1)
+		{
+			LOG_MSG_ERROR("Memory allocation error.\n");
+			return false;
+		}
+
+		receivedSize = m_consumer.ReceiveData(rxBuff1, 0x400);
+		LOG_MSG_DEBUG("Received %zu bytes on %s.\n", receivedSize, m_consumer.m_fromChannelName.c_str());
+
+		if (receivedSize) {
+			LOG_MSG_ERROR("Data received - test failed!\n");
+			isSuccess = false;
+
+			// Compare results
+			if (!CompareResultVsGoldenNat(
+				m_sendBuffer, m_sendSize,
+				rxBuff1, receivedSize,
+				m_private_ip, m_public_ip,
+				m_private_port, m_public_port,
+				false))
+			{
+				LOG_MSG_ERROR("Comparison of Buffer0 Failed!\n");
+			}
+			else {
+				LOG_MSG_ERROR("Comparison of Buffer0 succeeded - NAT rule was hit despite deletion!\n");
+			}
+
+			char recievedBuffer[256] = { 0 };
+			char SentBuffer[256] = { 0 };
+			size_t j;
+
+			for (j = 0; j < m_sendSize; j++)
+				snprintf(&SentBuffer[3 * j], sizeof(SentBuffer) - (3 * j + 1), " %02X", m_sendBuffer[j]);
+			for (j = 0; j < receivedSize; j++)
+				snprintf(&recievedBuffer[3 * j], sizeof(recievedBuffer) - (3 * j + 1), " %02X", rxBuff1[j]);
+			LOG_MSG_STACK("sent Value1 (%zu)\n%s\n, Received Value1(%zu)\n%s\n", m_sendSize, SentBuffer, receivedSize, recievedBuffer);
+		}
+
+		delete[] rxBuff1;
+
+		return isSuccess;
+	}
+};
+
+/*---------------------------------------------------------------------------*/
+/* Test011: Multi PDN src NAT - MAX number of PDNs test                      */
+/*---------------------------------------------------------------------------*/
+class IpaNatBlockTest011 : public IpaNatBlockTestFixture
+{
+	uint32_t m_public_ip3;
+	uint32_t m_public_ip4;
+	uint32_t m_private_ip3;
+	uint32_t m_private_ip4;
+	uint16_t m_public_port3;
+	uint16_t m_public_port4;
+	uint16_t m_private_port3;
+	uint16_t m_private_port4;
+	Byte m_sendBuffer4[BUFF_MAX_SIZE];
+	uint32_t m_sendSize4;
+
+public:
+	IpaNatBlockTest011()
+	{
+		m_name = "IpaNatBlockTest011";
+		m_description =
+			"NAT block test 011 - Multi PDN src NAT test\
+		1. Generate and commit three routing tables (one is used). \
+			Each table contains a single \"bypass\" rule (all data goes to output pipe 0, 1  and 2 (accordingly)) \
+		2. Generate and commit one filtering rule: (DST & Mask Match). \
+			- action go to src NAT \
+			  All SRC_IP == (192.23.22.1 & 0.255.255.255)traffic goes to NAT block \
+			  All SRC_IP == (194.23.22.1 & 0.255.255.255)traffic goes to NAT block \
+			  All SRC_IP == (196.23.22.1 & 0.255.255.255)traffic goes to NAT block \
+			  All SRC_IP == (198.23.22.1 & 0.255.255.255)traffic goes to NAT block \
+		3. generate and commit four NAT rules:\
+			private ip 192.23.22.1 --> public ip 193.23.22.1 \
+			private ip 194.23.22.1 --> public ip 195.23.22.1 \
+			private ip 196.23.22.1 --> public ip 197.23.22.1 \
+			private ip 198.23.22.1 --> public ip 199.23.22.1";
+		m_private_ip = 0xC0171601; /* 192.23.22.1 */
+		m_private_port = 5678;
+		m_public_ip = 0xC1171601;   /* "193.23.22.1" */
+		m_public_port = 9050;
+
+		m_private_ip2 = 0xC2171601; /* 194.23.22.1 */
+		m_private_port2 = 5679;
+		m_public_ip2 = 0xC3171601;   /* "195.23.22.1" */
+		m_public_port2 = 9051;
+
+		m_private_ip3 = 0xC4171601; /* 196.23.22.1 */
+		m_private_port3 = 5680;
+		m_public_ip3 = 0xC5171601;   /* "197.23.22.1" */
+		m_public_port3 = 9052;
+
+		m_private_ip4 = 0xC6171601; /* 198.23.22.1 */
+		m_private_port4 = 5681;
+		m_public_ip4 = 0xC7171601;   /* "199.23.22.1" */
+		m_public_port4 = 9053;
+
+		m_target_ip = 0xBF171601; /* 191.23.22.1 */
+		m_target_port = 1234;
+
+		m_sendSize4 = BUFF_MAX_SIZE;
+		m_minIPAHwType = IPA_HW_v4_0;
+		Register(*this);
+	}
+
+
+	virtual bool AddRules()
+	{
+		LOG_MSG_DEBUG("Entering\n");
+
+		const char bypass0[20] = "Bypass0";
+		const char bypass1[20] = "Bypass1";
+		const char bypass2[20] = "Bypass2";
+		struct ipa_ioc_get_rt_tbl routing_table0, routing_table1;
+
+		if (!CreateThreeIPv4BypassRoutingTables(bypass0, bypass1, bypass2))
+		{
+			LOG_MSG_ERROR("CreateThreeBypassRoutingTables Failed\n");
+			return false;
+		}
+
+		LOG_MSG_DEBUG("CreateThreeBypassRoutingTables completed successfully\n");
+		routing_table0.ip = IPA_IP_v4;
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
+		if (!m_routing.GetRoutingTable(&routing_table0))
+		{
+			LOG_MSG_ERROR("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n", &routing_table0);
+			return false;
+		}
+		LOG_MSG_DEBUG("%s route table handle = %u\n", bypass0, routing_table0.hdl);
+
+		routing_table1.ip = IPA_IP_v4;
+		strlcpy(routing_table1.name, bypass1, sizeof(routing_table1.name));
+		if (!m_routing.GetRoutingTable(&routing_table1))
+		{
+			LOG_MSG_ERROR("m_routing.GetRoutingTable(&routing_table1=0x%p) Failed.\n", &routing_table1);
+			return false;
+		}
+		LOG_MSG_DEBUG("%s route table handle = %u\n", bypass1, routing_table1.hdl);
+
+		IPAFilteringTable FilterTable0;
+		struct ipa_flt_rule_add flt_rule_entry;
+		FilterTable0.Init(IPA_IP_v4, IPA_CLIENT_TEST_PROD, false, 1);
+		LOG_MSG_DEBUG("FilterTable*.Init Completed Successfully..\n");
+
+		// Configuring Filtering Rule No.0
+		FilterTable0.GeneratePresetRule(1, flt_rule_entry);
+		flt_rule_entry.at_rear = true;
+		flt_rule_entry.flt_rule_hdl = -1; // return Value
+		flt_rule_entry.status = -1; // return value
+		flt_rule_entry.rule.action = IPA_PASS_TO_SRC_NAT;
+		flt_rule_entry.rule.rt_tbl_hdl = routing_table0.hdl;
+		flt_rule_entry.rule.attrib.attrib_mask = IPA_FLT_SRC_ADDR;
+		flt_rule_entry.rule.attrib.u.v4.src_addr_mask = 0x00FFFFFF; // Mask - catch all private IPs
+		flt_rule_entry.rule.attrib.u.v4.src_addr = m_private_ip; // Filter SRC_IP == 192.23.22.1
+		flt_rule_entry.rule.pdn_idx = 0;
+		flt_rule_entry.rule.set_metadata = 0;
+		if (
+			((uint8_t)-1 == FilterTable0.AddRuleToTable(flt_rule_entry)) ||
+			!m_filtering.AddFilteringRule(FilterTable0.GetFilteringTable())
+			)
+		{
+			LOG_MSG_ERROR("Error Adding Rule to Filter Table, aborting...\n");
+			return false;
+		}
+		else
+		{
+			LOG_MSG_DEBUG("flt rule hdl0=0x%x, status=0x%x\n", FilterTable0.ReadRuleFromTable(0)->flt_rule_hdl, FilterTable0.ReadRuleFromTable(0)->status);
+		}
+
+		//NAT table and rules creation
+		int total_entries = 20;
+		int ret;
+		ipa_nat_ipv4_rule ipv4_rule;
+		ipa_nat_pdn_entry pdn_info;
+
+		// first create the NAT table
+		ret = ipa_nat_add_ipv4_tbl(m_public_ip, total_entries, &m_tbl_hdl);
+		if (ret) {
+			LOG_MSG_ERROR("Leaving, failed creating NAT table\n");
+			return false;
+		}
+
+		LOG_MSG_DEBUG("nat table added, hdl %d, public ip 0x%X\n", m_tbl_hdl,
+			m_public_ip);
+
+		// modify the PDN entries that will be pointed by the NAT rules
+		pdn_info.public_ip = m_public_ip;
+		pdn_info.src_metadata = 0;
+		pdn_info.dst_metadata = 0;
+		ret = ipa_nat_modify_pdn(m_tbl_hdl, 0, &pdn_info);
+		if (ret) {
+			LOG_MSG_ERROR("Leaving, failed Modifying PDN entry 0 \n");
+			return false;
+		}
+
+		pdn_info.public_ip = m_public_ip2;
+		ret = ipa_nat_modify_pdn(m_tbl_hdl, 1, &pdn_info);
+		if (ret) {
+			LOG_MSG_ERROR("Leaving, failed Modifying PDN entry 1 \n");
+			return false;
+		}
+
+		pdn_info.public_ip = m_public_ip3;
+		ret = ipa_nat_modify_pdn(m_tbl_hdl, 2, &pdn_info);
+		if (ret) {
+			LOG_MSG_ERROR("Leaving, failed Modifying PDN entry 2 \n");
+			return false;
+		}
+
+		pdn_info.public_ip = m_public_ip4;
+		ret = ipa_nat_modify_pdn(m_tbl_hdl, 3, &pdn_info);
+		if (ret) {
+			LOG_MSG_ERROR("Leaving, failed Modifying PDN entry 3 \n");
+			return false;
+		}
+
+		LOG_MSG_DEBUG("Added 4 PDNs successfully: 0x%X, 0x%X, 0x%X, 0x%X\n",
+			m_public_ip, m_public_ip2, m_public_ip3, m_public_ip4);
+
+		ipv4_rule.target_ip = m_target_ip;
+		ipv4_rule.target_port = m_target_port;
+		ipv4_rule.private_ip = m_private_ip;
+		ipv4_rule.private_port = m_private_port;
+		ipv4_rule.protocol = IPPROTO_TCP;
+		ipv4_rule.public_port = m_public_port;
+		ipv4_rule.pdn_index = 0;
+
+		ret = ipa_nat_add_ipv4_rule(m_tbl_hdl, &ipv4_rule, &m_nat_rule_hdl1);
+		if (ret) {
+			LOG_MSG_ERROR("Leaving, failed adding NAT rule 0\n");
+			return false;
+		}
+
+		LOG_MSG_DEBUG("NAT rule added, hdl %d, data: 0x%X, %d, 0x%X, %d, %d, %d, $d\n",
+			m_nat_rule_hdl1, ipv4_rule.target_ip, ipv4_rule.target_port,
+			ipv4_rule.private_ip, ipv4_rule.private_port,
+			ipv4_rule.protocol, ipv4_rule.public_port, ipv4_rule.pdn_index);
+
+		ipv4_rule.private_ip = m_private_ip2;
+		ipv4_rule.private_port = m_private_port2;
+		ipv4_rule.public_port = m_public_port2;
+		ipv4_rule.pdn_index = 1;
+
+		ret = ipa_nat_add_ipv4_rule(m_tbl_hdl, &ipv4_rule, &m_nat_rule_hdl1);
+		if (ret) {
+			LOG_MSG_ERROR("Leaving, failed adding NAT rule 1\n");
+			return false;
+		}
+
+		LOG_MSG_DEBUG("NAT rule 2 added, hdl %d, data: 0x%X, %d, 0x%X, %d, %d, %d, $d\n",
+			m_nat_rule_hdl1, ipv4_rule.target_ip, ipv4_rule.target_port,
+			ipv4_rule.private_ip, ipv4_rule.private_port,
+			ipv4_rule.protocol, ipv4_rule.public_port, ipv4_rule.pdn_index);
+
+		ipv4_rule.private_ip = m_private_ip3;
+		ipv4_rule.private_port = m_private_port3;
+		ipv4_rule.public_port = m_public_port3;
+		ipv4_rule.pdn_index = 2;
+
+		ret = ipa_nat_add_ipv4_rule(m_tbl_hdl, &ipv4_rule, &m_nat_rule_hdl1);
+		if (ret) {
+			LOG_MSG_ERROR("Leaving, failed adding NAT rule 2\n");
+			return false;
+		}
+
+		LOG_MSG_DEBUG("NAT rule 3 added, hdl %d, data: 0x%X, %d, 0x%X, %d, %d, %d, $d\n",
+			m_nat_rule_hdl1, ipv4_rule.target_ip, ipv4_rule.target_port,
+			ipv4_rule.private_ip, ipv4_rule.private_port,
+			ipv4_rule.protocol, ipv4_rule.public_port, ipv4_rule.pdn_index);
+
+		ipv4_rule.private_ip = m_private_ip4;
+		ipv4_rule.private_port = m_private_port4;
+		ipv4_rule.public_port = m_public_port4;
+		ipv4_rule.pdn_index = 3;
+
+		ret = ipa_nat_add_ipv4_rule(m_tbl_hdl, &ipv4_rule, &m_nat_rule_hdl1);
+		if (ret) {
+			LOG_MSG_ERROR("Leaving, failed adding NAT rule 3\n");
+			return false;
+		}
+
+		LOG_MSG_DEBUG("NAT rule 4 added, hdl %d, data: 0x%X, %d, 0x%X, %d, %d, %d, $d\n",
+			m_nat_rule_hdl1, ipv4_rule.target_ip, ipv4_rule.target_port,
+			ipv4_rule.private_ip, ipv4_rule.private_port,
+			ipv4_rule.protocol, ipv4_rule.public_port, ipv4_rule.pdn_index);
+
+		LOG_MSG_DEBUG("Leaving\n");
+		return true;
+	}// AddRules()
+
 	virtual bool ModifyPackets()
 	{
-		return IpaNatBlockTest002::ModifyPackets();
+		uint32_t address;
+		uint16_t port;
+		char flags = 0x18;
+
+		if (!LoadDefaultPacket(IPA_IP_v4, m_extHdrType, m_sendBuffer4, m_sendSize4)) {
+			LOG_MSG_ERROR("Failed default Packet buffer 4\n");
+			return false;
+		}
+		LOG_MSG_DEBUG("Loaded %zu Bytes to Buffer 4\n", m_sendSize4);
+
+		//first packet private ip 192.23.22.1 --> public ip 193.23.22.1
+		address = htonl(m_target_ip);//191.23.22.1
+		memcpy(&m_sendBuffer[IPV4_DST_ADDR_OFFSET], &address, sizeof(address));
+		port = htons(m_target_port);
+		memcpy(&m_sendBuffer[IPV4_DST_PORT_OFFSET], &port, sizeof(port));
+
+		address = htonl(m_private_ip);/* 192.23.22.1 */
+		memcpy(&m_sendBuffer[IPV4_SRC_ADDR_OFFSET], &address, sizeof(address));
+		port = htons(m_private_port);
+		memcpy(&m_sendBuffer[IPV4_SRC_PORT_OFFSET], &port, sizeof(port));
+
+		//make sure the FIN flag is not set, otherwise we will get a NAT miss
+		memcpy(&m_sendBuffer[IPV4_TCP_FLAGS_OFFSET], &flags, sizeof(flags));
+
+		// second packet private ip 194.23.22.1 --> public ip 195.23.22.1
+		address = htonl(m_target_ip);//191.23.22.1
+		memcpy(&m_sendBuffer2[IPV4_DST_ADDR_OFFSET], &address, sizeof(address));
+		port = htons(m_target_port);
+		memcpy(&m_sendBuffer2[IPV4_DST_PORT_OFFSET], &port, sizeof(port));
+
+		address = htonl(m_private_ip2);/* 194.23.22.1 */
+		memcpy(&m_sendBuffer2[IPV4_SRC_ADDR_OFFSET], &address, sizeof(address));
+		port = htons(m_private_port2);
+		memcpy(&m_sendBuffer2[IPV4_SRC_PORT_OFFSET], &port, sizeof(port));
+
+		//make sure the FIN flag is not set, otherwise we will get a NAT miss
+		memcpy(&m_sendBuffer2[IPV4_TCP_FLAGS_OFFSET], &flags, sizeof(flags));
+
+		// third packet private ip 196.23.22.1 --> public ip 197.23.22.1
+		address = htonl(m_target_ip);//191.23.22.1
+		memcpy(&m_sendBuffer3[IPV4_DST_ADDR_OFFSET], &address, sizeof(address));
+		port = htons(m_target_port);
+		memcpy(&m_sendBuffer3[IPV4_DST_PORT_OFFSET], &port, sizeof(port));
+
+		address = htonl(m_private_ip3);/* 196.23.22.1 */
+		memcpy(&m_sendBuffer3[IPV4_SRC_ADDR_OFFSET], &address, sizeof(address));
+		port = htons(m_private_port3);
+		memcpy(&m_sendBuffer3[IPV4_SRC_PORT_OFFSET], &port, sizeof(port));
+
+		//make sure the FIN flag is not set, otherwise we will get a NAT miss
+		memcpy(&m_sendBuffer3[IPV4_TCP_FLAGS_OFFSET], &flags, sizeof(flags));
+
+		// third packet private ip 198.23.22.1 --> public ip 199.23.22.1
+		address = htonl(m_target_ip);//191.23.22.1
+		memcpy(&m_sendBuffer4[IPV4_DST_ADDR_OFFSET], &address, sizeof(address));
+		port = htons(m_target_port);
+		memcpy(&m_sendBuffer4[IPV4_DST_PORT_OFFSET], &port, sizeof(port));
+
+		address = htonl(m_private_ip4);/* 198.23.22.1 */
+		memcpy(&m_sendBuffer4[IPV4_SRC_ADDR_OFFSET], &address, sizeof(address));
+		port = htons(m_private_port4);
+		memcpy(&m_sendBuffer4[IPV4_SRC_PORT_OFFSET], &port, sizeof(port));
+
+		//make sure the FIN flag is not set, otherwise we will get a NAT miss
+		memcpy(&m_sendBuffer4[IPV4_TCP_FLAGS_OFFSET], &flags, sizeof(flags));
+
+		return true;
 	}// ModifyPacktes ()
 
 	virtual bool SendPackets()
 	{
-		return IpaNatBlockTest002::SendPackets();
+		bool isSuccess = false;
+
+		// Send first packet
+		LOG_MSG_DEBUG("sending first packet\n");
+		isSuccess = m_producer.SendData(m_sendBuffer, m_sendSize);
+		if (false == isSuccess)
+		{
+			LOG_MSG_ERROR("SendData failure.\n");
+			return false;
+		}
+
+		// Send second packet
+		LOG_MSG_DEBUG("sending second packet\n");
+		isSuccess = m_producer.SendData(m_sendBuffer2, m_sendSize2);
+		if (false == isSuccess)
+		{
+			LOG_MSG_ERROR("SendData failure.\n");
+			return false;
+		}
+
+		// Send third packet
+		LOG_MSG_DEBUG("sending third packet\n");
+		isSuccess = m_producer.SendData(m_sendBuffer3, m_sendSize3);
+		if (false == isSuccess)
+		{
+			LOG_MSG_ERROR("SendData failure.\n");
+			return false;
+		}
+
+		// Send fourth packet
+		LOG_MSG_DEBUG("sending fourth packet\n");
+		isSuccess = m_producer.SendData(m_sendBuffer4, m_sendSize4);
+		if (false == isSuccess)
+		{
+			LOG_MSG_ERROR("SendData failure.\n");
+			return false;
+		}
+
+		LOG_MSG_DEBUG("sent successfully four packets\n");
+		return true;
 	}
+
+	virtual bool ReceivePacketsAndCompare()
+	{
+		size_t receivedSize = 0;
+		size_t receivedSize2 = 0;
+		size_t receivedSize3 = 0;
+		size_t receivedSize4 = 0;
+		bool isSuccess = true;
+
+		// Receive results
+		Byte *rxBuff1 = new Byte[0x400];
+		Byte *rxBuff2 = new Byte[0x400];
+		Byte *rxBuff3 = new Byte[0x400];
+		Byte *rxBuff4 = new Byte[0x400];
+
+		if (rxBuff1 == NULL)
+		{
+			LOG_MSG_ERROR("Memory allocation error 1.\n");
+			if (rxBuff2)
+				delete[] rxBuff2;
+			if (rxBuff3)
+				delete[] rxBuff3;
+			if (rxBuff4)
+				delete[] rxBuff4;
+			return false;
+		}
+
+		if (rxBuff2 == NULL)
+		{
+			LOG_MSG_ERROR("Memory allocation error 2.\n");
+			delete[] rxBuff1;
+			if (rxBuff3)
+				delete[] rxBuff3;
+			if (rxBuff4)
+				delete[] rxBuff4;
+			return false;
+		}
+
+		if (rxBuff3 == NULL)
+		{
+			LOG_MSG_ERROR("Memory allocation error 3.\n");
+			delete[] rxBuff1;
+			delete[] rxBuff2;
+			if (rxBuff4)
+				delete[] rxBuff4;
+			return false;
+		}
+
+		if (rxBuff4 == NULL)
+		{
+			LOG_MSG_ERROR("Memory allocation error 4.\n");
+			delete[] rxBuff1;
+			delete[] rxBuff2;
+			delete[] rxBuff3;
+			return false;
+		}
+
+		receivedSize = m_consumer.ReceiveData(rxBuff1, 0x400);
+		LOG_MSG_DEBUG("Received %zu bytes on %s.\n", receivedSize, m_consumer.m_fromChannelName.c_str());
+
+		receivedSize2 = m_consumer.ReceiveData(rxBuff2, 0x400);
+		LOG_MSG_DEBUG("Received %zu bytes on %s.\n", receivedSize2, m_consumer.m_fromChannelName.c_str());
+
+		receivedSize3 = m_consumer.ReceiveData(rxBuff3, 0x400);
+		LOG_MSG_DEBUG("Received %zu bytes on %s.\n", receivedSize3, m_consumer.m_fromChannelName.c_str());
+
+		receivedSize4 = m_consumer.ReceiveData(rxBuff4, 0x400);
+		LOG_MSG_DEBUG("Received %zu bytes on %s.\n", receivedSize4, m_consumer.m_fromChannelName.c_str());
+
+		// Compare results
+		if (!CompareResultVsGoldenNat(
+			m_sendBuffer, m_sendSize,
+			rxBuff1, receivedSize,
+			m_private_ip, m_public_ip,
+			m_private_port, m_public_port,
+			true))
+		{
+			LOG_MSG_ERROR("Comparison of Buffer0 Failed!\n");
+			isSuccess = false;
+		}
+
+		char recievedBuffer[256] = { 0 };
+		char SentBuffer[256] = { 0 };
+		char recievedBuffer2[256] = { 0 };
+		char SentBuffer2[256] = { 0 };
+		char recievedBuffer3[256] = { 0 };
+		char SentBuffer3[256] = { 0 };
+		char recievedBuffer4[256] = { 0 };
+		char SentBuffer4[256] = { 0 };
+		size_t j;
+
+		for (j = 0; j < m_sendSize; j++)
+			snprintf(&SentBuffer[3 * j], sizeof(SentBuffer) - (3 * j + 1), " %02X", m_sendBuffer[j]);
+		for (j = 0; j < receivedSize; j++)
+			snprintf(&recievedBuffer[3 * j], sizeof(recievedBuffer) - (3 * j + 1), " %02X", rxBuff1[j]);
+		LOG_MSG_STACK("sent Value1 (%zu)\n%s\n, Received Value1(%zu)\n%s\n", m_sendSize, SentBuffer, receivedSize, recievedBuffer);
+
+		delete[] rxBuff1;
+
+		isSuccess &= CompareResultVsGoldenNat(
+			m_sendBuffer2, m_sendSize2,
+			rxBuff2, receivedSize2,
+			m_private_ip2, m_public_ip2,
+			m_private_port2, m_public_port2,
+			true);
+
+		for (j = 0; j < m_sendSize2; j++)
+			snprintf(&SentBuffer2[3 * j], sizeof(SentBuffer2) - (3 * j + 1), " %02X", m_sendBuffer2[j]);
+		for (j = 0; j < receivedSize2; j++)
+			snprintf(&recievedBuffer2[3 * j], sizeof(recievedBuffer2) - (3 * j + 1), " %02X", rxBuff2[j]);
+		LOG_MSG_STACK("sent Value2 (%zu)\n%s\n, Received Value2(%zu)\n%s\n", m_sendSize2, SentBuffer2, receivedSize2, recievedBuffer2);
+
+		delete[] rxBuff2;
+
+		isSuccess &= CompareResultVsGoldenNat(
+			m_sendBuffer3, m_sendSize3,
+			rxBuff3, receivedSize3,
+			m_private_ip3, m_public_ip3,
+			m_private_port3, m_public_port3,
+			true);
+
+		for (j = 0; j < m_sendSize3; j++)
+			snprintf(&SentBuffer3[3 * j], sizeof(SentBuffer3) - (3 * j + 1), " %02X", m_sendBuffer3[j]);
+		for (j = 0; j < receivedSize3; j++)
+			snprintf(&recievedBuffer3[3 * j], sizeof(recievedBuffer3) - (3 * j + 1), " %02X", rxBuff3[j]);
+		LOG_MSG_STACK("sent Value3 (%zu)\n%s\n, Received Value3(%zu)\n%s\n", m_sendSize3, SentBuffer3, receivedSize3, recievedBuffer3);
+
+		delete[] rxBuff3;
+
+		isSuccess &= CompareResultVsGoldenNat(
+			m_sendBuffer4, m_sendSize4,
+			rxBuff4, receivedSize4,
+			m_private_ip4, m_public_ip4,
+			m_private_port4, m_public_port4,
+			true);
+
+		for (j = 0; j < m_sendSize4; j++)
+			snprintf(&SentBuffer4[3 * j], sizeof(SentBuffer4) - (3 * j + 1), " %02X", m_sendBuffer4[j]);
+		for (j = 0; j < receivedSize4; j++)
+			snprintf(&recievedBuffer4[3 * j], sizeof(recievedBuffer4) - (3 * j + 1), " %02X", rxBuff4[j]);
+		LOG_MSG_STACK("sent Value4 (%zu)\n%s\n, Received Value4(%zu)\n%s\n", m_sendSize4, SentBuffer4, receivedSize4, recievedBuffer4);
+
+		delete[] rxBuff4;
+
+		return isSuccess;
+	}
+};
+
+/*---------------------------------------------------------------------------*/
+/* Test012: Single PDN dst NAT test expansion table usage                    */
+/* NOTE: other classes are derived from this class - change carefully        */
+/*---------------------------------------------------------------------------*/
+class IpaNatBlockTest012 : public IpaNatBlockTestFixture
+{
+	uint32_t m_target_ip2;
+	uint16_t m_target_port2;
+public:
+	IpaNatBlockTest012()
+	{
+		m_name = "IpaNatBlockTest012";
+		m_description =
+			"NAT block test 012 - single PDN dst NAT test - expansion table usage\
+		1. Generate and commit three routing tables (only one is used). \
+			Each table contains a single \"bypass\" rule (all data goes to output pipe 0, 1  and 2 (accordingly)) \
+		2. Generate and commit one filtering rule: (DST & Mask Match). \
+			action go to dst NAT \
+			All DST_IP == (192.23.22.1 & 0.255.255.255)traffic goes to NAT block (public IP filtering) \
+		3. generate and commit two NAT rules so second one is located in expansion table:\
+		   since we use a single public ip this test should work also on pre IPAv4 targets\
+			public ip 192.23.22.1 --> private ip 194.23.22.1  ";
+		m_private_ip = 0xC2171601; /* 194.23.22.1 */
+		m_private_port = 5678;
+		m_private_ip2 = 0xC5171601; /* 197.23.22.1 */
+		m_private_port2 = 5679;
+		m_public_ip = 0xC0171601;   /* "192.23.22.1" */
+		m_public_port = 9050;
+		m_target_ip = 0xC1171601; /* 193.23.22.1 */
+		m_target_port = 1234;
+		m_target_ip2 = 0x1601C117; /* swap m_target_ip to get same hash*/
+		m_target_port2 = m_target_port;
+		Register(*this);
+	}
+
+
+	virtual bool AddRules()
+	{
+		LOG_MSG_DEBUG("Entering\n");
+
+		const char bypass0[20] = "Bypass0";
+		const char bypass1[20] = "Bypass1";
+		const char bypass2[20] = "Bypass2";
+		struct ipa_ioc_get_rt_tbl routing_table0;
+
+		if (!CreateThreeIPv4BypassRoutingTables(bypass0, bypass1, bypass2))
+		{
+			LOG_MSG_ERROR("CreateThreeBypassRoutingTables Failed\n");
+			return false;
+		}
+
+		LOG_MSG_DEBUG("CreateThreeBypassRoutingTables completed successfully\n");
+		routing_table0.ip = IPA_IP_v4;
+		strlcpy(routing_table0.name, bypass0, sizeof(routing_table0.name));
+		if (!m_routing.GetRoutingTable(&routing_table0))
+		{
+			LOG_MSG_ERROR("m_routing.GetRoutingTable(&routing_table0=0x%p) Failed.\n", &routing_table0);
+			return false;
+		}
+		LOG_MSG_DEBUG("%s route table handle = %u\n", bypass0, routing_table0.hdl);
+
+		IPAFilteringTable FilterTable0;
+		struct ipa_flt_rule_add flt_rule_entry;
+		FilterTable0.Init(IPA_IP_v4, IPA_CLIENT_TEST_PROD, false, 3);
+		LOG_MSG_DEBUG("FilterTable*.Init Completed Successfully..\n");
+
+		// Configuring Filtering Rule No.0
+		FilterTable0.GeneratePresetRule(1, flt_rule_entry);
+		flt_rule_entry.at_rear = true;
+		flt_rule_entry.flt_rule_hdl = -1; // return Value
+		flt_rule_entry.status = -1; // return value
+		flt_rule_entry.rule.action = IPA_PASS_TO_DST_NAT;
+		flt_rule_entry.rule.rt_tbl_hdl = routing_table0.hdl;
+		flt_rule_entry.rule.attrib.attrib_mask = IPA_FLT_DST_ADDR;
+		flt_rule_entry.rule.attrib.u.v4.dst_addr_mask = 0x00FFFFFF; // Mask
+		flt_rule_entry.rule.attrib.u.v4.dst_addr = m_public_ip; // Filter DST_IP == 192.23.22.1
+		flt_rule_entry.rule.pdn_idx = 0;
+		flt_rule_entry.rule.set_metadata = 0;
+		if (
+			((uint8_t)-1 == FilterTable0.AddRuleToTable(flt_rule_entry)) ||
+			!m_filtering.AddFilteringRule(FilterTable0.GetFilteringTable())
+			)
+		{
+			LOG_MSG_ERROR("Error Adding Rule to Filter Table, aborting...\n");
+			return false;
+		}
+		else
+		{
+			LOG_MSG_DEBUG("flt rule hdl0=0x%x, status=0x%x\n", FilterTable0.ReadRuleFromTable(0)->flt_rule_hdl, FilterTable0.ReadRuleFromTable(0)->status);
+		}
+
+		//NAT table and rules creation
+		int total_entries = 20;
+		int ret;
+		ipa_nat_ipv4_rule ipv4_rule;
+		uint32_t pub_ip_add = m_public_ip;
+
+		ret = ipa_nat_add_ipv4_tbl(pub_ip_add, total_entries, &m_tbl_hdl);
+		if (ret) {
+			LOG_MSG_ERROR("Leaving, failed creating NAT table\n");
+			return false;
+		}
+
+		LOG_MSG_DEBUG("nat table added, hdl %d, public ip 0x%X\n", m_tbl_hdl,
+			pub_ip_add);
+
+		ipv4_rule.target_ip = m_target_ip;
+		ipv4_rule.target_port = m_target_port;
+		ipv4_rule.private_ip = m_private_ip;
+		ipv4_rule.private_port = m_private_port;
+		ipv4_rule.protocol = IPPROTO_TCP;
+		ipv4_rule.public_port = m_public_port;
+		ipv4_rule.pdn_index = 0;
+
+		ret = ipa_nat_add_ipv4_rule(m_tbl_hdl, &ipv4_rule, &m_nat_rule_hdl1);
+		if (ret) {
+			LOG_MSG_ERROR("Leaving, failed adding NAT rule 0\n");
+			return false;
+		}
+
+		LOG_MSG_DEBUG("NAT rule added, hdl %d, data: 0x%X, %d, 0x%X, %d, %d, %d, $d\n",
+			m_nat_rule_hdl1, ipv4_rule.target_ip, ipv4_rule.target_port,
+			ipv4_rule.private_ip, ipv4_rule.private_port,
+			ipv4_rule.protocol, ipv4_rule.public_port, ipv4_rule.pdn_index);
+
+		ipv4_rule.target_ip = m_target_ip2;
+		ipv4_rule.target_port = m_target_port2;
+
+		// private IPs are not part of the dst NAT entry hash calculation
+		ipv4_rule.private_ip = m_private_ip2;
+		ipv4_rule.private_port = m_private_port2;
+
+		ret = ipa_nat_add_ipv4_rule(m_tbl_hdl, &ipv4_rule, &m_nat_rule_hdl1);
+		if (ret) {
+			LOG_MSG_ERROR("Leaving, failed adding NAT rule 0\n");
+			return false;
+		}
+
+		LOG_MSG_DEBUG("NAT rule 2 added, hdl %d, data: 0x%X, %d, 0x%X, %d, %d, %d, $d\n",
+			m_nat_rule_hdl1, ipv4_rule.target_ip, ipv4_rule.target_port,
+			ipv4_rule.private_ip, ipv4_rule.private_port,
+			ipv4_rule.protocol, ipv4_rule.public_port, ipv4_rule.pdn_index);
+
+		LOG_MSG_DEBUG("Leaving\n");
+		return true;
+	}// AddRules()
+
+	virtual bool ModifyPackets()
+	{
+		uint32_t address;
+		uint16_t port;
+		char flags = 0x18;
+
+		address = htonl(m_public_ip);
+		memcpy(&m_sendBuffer[IPV4_DST_ADDR_OFFSET], &address, sizeof(address));
+		port = htons(m_public_port);
+		memcpy(&m_sendBuffer[IPV4_DST_PORT_OFFSET], &port, sizeof(port));
+
+		address = htonl(m_target_ip2);
+		memcpy(&m_sendBuffer[IPV4_SRC_ADDR_OFFSET], &address, sizeof(address));
+		port = htons(m_target_port2);
+		memcpy(&m_sendBuffer[IPV4_SRC_PORT_OFFSET], &port, sizeof(port));
+
+		//make sure the FIN flag is not set, otherwise we will get a NAT miss
+		memcpy(&m_sendBuffer[IPV4_TCP_FLAGS_OFFSET], &flags, sizeof(flags));
+
+		return true;
+	}// ModifyPacktes ()
+
+	virtual bool SendPackets()
+	{
+		bool isSuccess = false;
+
+		// Send first packet
+		isSuccess = m_producer.SendData(m_sendBuffer, m_sendSize);
+		if (false == isSuccess)
+		{
+			LOG_MSG_ERROR("SendData failure.\n");
+			return false;
+		}
+
+		LOG_MSG_DEBUG("sent successfully one packet\n");
+		return true;
+	}
+
+	virtual bool ReceivePacketsAndCompare()
+	{
+		size_t receivedSize = 0;
+		bool isSuccess = true;
+
+		// Receive results
+		Byte *rxBuff1 = new Byte[0x400];
+
+		if (NULL == rxBuff1)
+		{
+			LOG_MSG_ERROR("Memory allocation error.\n");
+			return false;
+		}
+
+		receivedSize = m_consumer.ReceiveData(rxBuff1, 0x400);
+		LOG_MSG_DEBUG("Received %zu bytes on %s.\n", receivedSize, m_consumer.m_fromChannelName.c_str());
+
+		// Compare results
+		if (!CompareResultVsGoldenNat(
+			m_sendBuffer, m_sendSize,
+			rxBuff1, receivedSize,
+			m_private_ip2, m_public_ip,
+			m_private_port2, m_public_port,
+			false))
+		{
+			LOG_MSG_ERROR("Comparison of Buffer0 Failed!\n");
+			isSuccess = false;
+		}
+
+		char recievedBuffer[256] = { 0 };
+		char SentBuffer[256] = { 0 };
+		size_t j;
+
+		for (j = 0; j < m_sendSize; j++)
+			snprintf(&SentBuffer[3 * j], sizeof(SentBuffer) - (3 * j + 1), " %02X", m_sendBuffer[j]);
+		for (j = 0; j < receivedSize; j++)
+			snprintf(&recievedBuffer[3 * j], sizeof(recievedBuffer) - (3 * j + 1), " %02X", rxBuff1[j]);
+		LOG_MSG_STACK("sent Value1 (%zu)\n%s\n, Received Value1(%zu)\n%s\n", m_sendSize, SentBuffer, receivedSize, recievedBuffer);
+
+		delete[] rxBuff1;
+
+		return isSuccess;
+	}
+};
+
+/*---------------------------------------------------------------------------*/
+/* Test013: Single PDN dst NAT expansion rule deletion test                 */
+/*---------------------------------------------------------------------------*/
+class IpaNatBlockTest013 : public IpaNatBlockTest012
+{
+public:
+	IpaNatBlockTest013()
+	{
+		m_name = "IpaNatBlockTest013";
+		m_description =
+			"NAT block test 013 - single PDN dst NAT test - expansion table rule deletion\
+		1. Generate and commit three routing tables (only one is used). \
+			Each table contains a single \"bypass\" rule (all data goes to output pipe 0, 1  and 2 (accordingly)) \
+		2. Generate and commit one filtering rule: (DST & Mask Match). \
+			action go to dst NAT \
+			All DST_IP == (192.23.22.1 & 0.255.255.255)traffic goes to NAT block (public IP filtering) \
+		3. generate and commit two NAT rules so second one is located in expansion table:\
+		   since we use a single public ip this test should work also on pre IPAv4 targets\
+			public ip 192.23.22.1 --> private ip 194.23.22.1\
+		4. delete NAT rule and expect NAT miss";
+	}
+
+
+	virtual bool AddRules()
+	{
+		LOG_MSG_DEBUG("Entering\n");
+
+		int ret = IpaNatBlockTest012::AddRules();
+		if (!ret) {
+			LOG_MSG_ERROR("Leaving, failed Adding test 012 rules 0\n");
+			return false;
+		}
+
+		ret = ipa_nat_del_ipv4_rule(m_tbl_hdl, m_nat_rule_hdl1);
+		if (ret) {
+			LOG_MSG_ERROR("Leaving, failed deleting NAT rule 1\n");
+			return false;
+		}
+		LOG_MSG_DEBUG("NAT rule deleted\n");
+
+		LOG_MSG_DEBUG("Leaving\n");
+		return true;
+	}// AddRules()
+
+	virtual bool ReceivePacketsAndCompare()
+	{
+		size_t receivedSize = 0;
+		bool isSuccess = true;
+
+		// Receive results
+		Byte *rxBuff1 = new Byte[0x400];
+
+		if (NULL == rxBuff1)
+		{
+			LOG_MSG_ERROR("Memory allocation error.\n");
+			return false;
+		}
+
+		receivedSize = m_consumer.ReceiveData(rxBuff1, 0x400);
+		LOG_MSG_DEBUG("Received %zu bytes on %s.\n", receivedSize, m_consumer.m_fromChannelName.c_str());
+
+		if (receivedSize) {
+			LOG_MSG_ERROR("Data received - test failed!\n");
+			isSuccess = false;
+
+			// Compare results for debug in the case of failure only
+			if (!CompareResultVsGoldenNat(
+				m_sendBuffer, m_sendSize,
+				rxBuff1, receivedSize,
+				m_private_ip2, m_public_ip,
+				m_private_port2, m_public_port,
+				false))
+			{
+				LOG_MSG_ERROR("Comparison of Buffer0 Failed!\n");
+			}
+			else {
+				LOG_MSG_ERROR("Comparison of Buffer0 succeeded - NAT rule was hit despite deletion!\n");
+			}
+
+			char recievedBuffer[256] = { 0 };
+			char SentBuffer[256] = { 0 };
+			size_t j;
+
+			for (j = 0; j < m_sendSize; j++)
+				snprintf(&SentBuffer[3 * j], sizeof(SentBuffer) - (3 * j + 1), " %02X", m_sendBuffer[j]);
+			for (j = 0; j < receivedSize; j++)
+				snprintf(&recievedBuffer[3 * j], sizeof(recievedBuffer) - (3 * j + 1), " %02X", rxBuff1[j]);
+			LOG_MSG_STACK("sent Value1 (%zu)\n%s\n, Received Value1(%zu)\n%s\n", m_sendSize, SentBuffer, receivedSize, recievedBuffer);
+		}
+
+		delete[] rxBuff1;
+
+		return isSuccess;
+	}
+};
+
+/*---------------------------------------------------------------------------*/
+/* Test014: Single PDN src NAT zero PDN test                                 */
+/*---------------------------------------------------------------------------*/
+class IpaNatBlockTest014 : public IpaNatBlockTest001
+{
+public:
+	IpaNatBlockTest014()
+	{
+		m_name = "IpaNatBlockTest014";
+		m_description =
+			"NAT block test 014 - single PDN src NAT PDN zeroing test\
+		1. Generate and commit three routing tables (only one is used). \
+			Each table contains a single \"bypass\" rule (all data goes to output pipe 0, 1  and 2 (accordingly)) \
+		2. Generate and commit one filtering rule: (DST & Mask Match). \
+			action go to src NAT \
+			All DST_IP == (193.23.22.1 & 0.255.255.255)traffic goes to NAT block \
+		3. generate and commit one NAT rule:\
+			private ip 194.23.22.1 --> public ip 192.23.22.1\
+		4. modify PDN entry 0 and expect NAT miss";
+		m_minIPAHwType = IPA_HW_v4_0;
+	}
+
+
+	virtual bool AddRules()
+	{
+		ipa_nat_pdn_entry pdn_info;
+
+		LOG_MSG_DEBUG("Entering\n");
+
+		int ret = IpaNatBlockTest001::AddRules();
+		if (!ret) {
+			LOG_MSG_ERROR("Leaving, failed Adding test 001 rules 0\n");
+			return false;
+		}
+
+		// modify PDN entry 0 so the NAT rule will get a NAT miss
+		pdn_info.public_ip = 0;
+		pdn_info.src_metadata = 0;
+		pdn_info.dst_metadata = 0;
+		ret = ipa_nat_modify_pdn(m_tbl_hdl, 0, &pdn_info);
+		if (ret) {
+			LOG_MSG_ERROR("Leaving, failed Modifying PDN entry 0 \n");
+			return false;
+		}
+
+		LOG_MSG_DEBUG("PDN modified\n");
+
+		LOG_MSG_DEBUG("Leaving\n");
+		return true;
+	}// AddRules()
 
 	virtual bool ReceivePacketsAndCompare()
 	{
@@ -3153,6 +4002,261 @@ public:
 	}
 };
 
+/*---------------------------------------------------------------------------*/
+/* Test015: Single PDN src NAT send two packets that will hit the same rule  */
+/*---------------------------------------------------------------------------*/
+class IpaNatBlockTest015 : public IpaNatBlockTest001
+{
+public:
+	IpaNatBlockTest015()
+	{
+		m_name = "IpaNatBlockTest015";
+		m_description =
+			"NAT block test 015 - single PDN src NAT hit the same rule twice\
+		1. Generate and commit three routing tables (only one is used). \
+			Each table contains a single \"bypass\" rule (all data goes to output pipe 0, 1  and 2 (accordingly)) \
+		2. Generate and commit one filtering rule: (DST & Mask Match). \
+			action go to src NAT \
+			All DST_IP == (193.23.22.1 & 0.255.255.255)traffic goes to NAT block \
+		3. generate and commit one NAT rule:\
+			private ip 194.23.22.1 --> public ip 192.23.22.1\
+		4. send two pakcets and verify NATing";
+	}
+
+	virtual bool SendPackets()
+	{
+		bool ret = IpaNatBlockTest001::SendPackets();
+		if (!ret)
+		{
+			LOG_MSG_ERROR("failed sending first pakcket.\n");
+			return false;
+		}
+
+		LOG_MSG_DEBUG("first packet sent succesfully.\n");
+
+		ret = IpaNatBlockTest001::SendPackets();
+		if (!ret)
+		{
+			LOG_MSG_ERROR("failed sending second pakcket.\n");
+			return false;
+		}
+
+		LOG_MSG_DEBUG("second packet sent succesfully.\n");
+
+		return true;
+	}
+
+	virtual bool ReceivePacketsAndCompare()
+	{
+		bool isSuccess = true;
+
+		isSuccess &= IpaNatBlockTest001::ReceivePacketsAndCompare();
+		if (!isSuccess)
+		{
+			LOG_MSG_ERROR("failed to receive\\compare first packet.\n");
+		}
+
+		isSuccess &= IpaNatBlockTest001::ReceivePacketsAndCompare();
+		if (!isSuccess)
+		{
+			LOG_MSG_ERROR("failed to receive\\compare second packet.\n");
+		}
+
+		return isSuccess;
+	}
+};
+
+/*---------------------------------------------------------------------------*/
+/* Test016: Single PDN dst NAT send two packets that will hit the same rule  */
+/*---------------------------------------------------------------------------*/
+class IpaNatBlockTest016 : public IpaNatBlockTest002
+{
+public:
+	IpaNatBlockTest016()
+	{
+		m_name = "IpaNatBlockTest016";
+		m_description =
+			"NAT block test 016 - single PDN dst NAT hit the same rule twice\
+		1. Generate and commit three routing tables (only one is used). \
+			Each table contains a single \"bypass\" rule (all data goes to output pipe 0, 1  and 2 (accordingly)) \
+		2. Generate and commit one filtering rule: (DST & Mask Match). \
+			action go to dst NAT \
+			All DST_IP == (192.23.22.1 & 0.255.255.255)traffic goes to NAT block \
+		3. generate and commit one NAT rule:\
+			public ip 192.23.22.1 --> private ip 194.23.22.1\
+		4. send two pakcets and verify NATing";
+	}
+
+	virtual bool SendPackets()
+	{
+		bool ret = IpaNatBlockTest002::SendPackets();
+		if (!ret)
+		{
+			LOG_MSG_ERROR("failed sending first pakcket.\n");
+			return false;
+		}
+
+		LOG_MSG_DEBUG("first packet sent succesfully.\n");
+
+		ret = IpaNatBlockTest002::SendPackets();
+		if (!ret)
+		{
+			LOG_MSG_ERROR("failed sending second pakcket.\n");
+			return false;
+		}
+
+		LOG_MSG_DEBUG("second packet sent succesfully.\n");
+
+		return true;
+	}
+
+	virtual bool ReceivePacketsAndCompare()
+	{
+		bool isSuccess = true;
+
+		isSuccess &= IpaNatBlockTest002::ReceivePacketsAndCompare();
+		if (!isSuccess)
+		{
+			LOG_MSG_ERROR("failed to receive\\compare first packet.\n");
+		}
+
+		isSuccess &= IpaNatBlockTest002::ReceivePacketsAndCompare();
+		if (!isSuccess)
+		{
+			LOG_MSG_ERROR("failed to receive\\compare second packet.\n");
+		}
+
+		return isSuccess;
+	}
+};
+
+/*---------------------------------------------------------------------------------*/
+/* Test017: Multi PDN src NAT test with identical private IPs and different ports  */
+/*---------------------------------------------------------------------------------*/
+class IpaNatBlockTest017 : public IpaNatBlockTest003
+{
+public:
+	IpaNatBlockTest017()
+	{
+		m_name = "IpaNatBlockTest017";
+		m_description =
+		"NAT block test 017 - Multi PDN src NAT test with identical private IPs\
+		1. Generate and commit three routing tables (two are used). \
+			Each table contains a single \"bypass\" rule (all data goes to output pipe 0, 1  and 2 (accordingly)) \
+		2. Generate and commit two filtering rule: (DST & Mask Match). \
+			- action go to src NAT \
+			  All SRC_IP == (194.23.22.1 & 0.255.255.255)traffic goes to NAT block \
+			  All SRC_IP == (197.23.22.1 & 0.255.255.255)traffic goes to NAT block - not relevant for this test \
+		3. generate and commit two NAT rules:\
+			private ip 194.23.22.1 && port 5678--> public ip 192.23.22.1 \
+			private ip 194.23.22.1 && port 5679--> public ip 195.23.22.1";
+		m_private_ip2 = m_private_ip;
+	}
+
+	virtual bool ReceivePacketsAndCompare()
+	{
+		// we cannot just use test 003 ReceivePacketsAndCompare since the filtering rules send the
+		// packets to two different pipes, but since the private IPs are now equal the second filtering rule
+		// won't be hit so we need to recive the second packet on the first pipe
+
+		size_t receivedSize = 0;
+		size_t receivedSize2 = 0;
+		bool isSuccess = true;
+
+		// Receive results
+		Byte *rxBuff1 = new Byte[0x400];
+		Byte *rxBuff2 = new Byte[0x400];
+
+		if (rxBuff1 == NULL)
+		{
+			LOG_MSG_ERROR("Memory allocation error.\n");
+			if (rxBuff2)
+				delete[] rxBuff2;
+			return false;
+		}
+
+		if (rxBuff2 == NULL)
+		{
+			LOG_MSG_ERROR("Memory allocation error.\n");
+			delete[] rxBuff1;
+			return false;
+		}
+
+		receivedSize = m_consumer.ReceiveData(rxBuff1, 0x400);
+		LOG_MSG_DEBUG("Received %zu bytes on %s.\n", receivedSize, m_consumer.m_fromChannelName.c_str());
+
+		receivedSize2 = m_consumer.ReceiveData(rxBuff2, 0x400);
+		LOG_MSG_DEBUG("Received %zu bytes on %s.\n", receivedSize2, m_consumer.m_fromChannelName.c_str());
+
+		// Compare results
+		if (!CompareResultVsGoldenNat(
+			m_sendBuffer, m_sendSize,
+			rxBuff1, receivedSize,
+			m_private_ip, m_public_ip,
+			m_private_port, m_public_port,
+			true))
+		{
+			LOG_MSG_ERROR("Comparison of Buffer0 Failed!\n");
+			isSuccess = false;
+		}
+
+		char recievedBuffer[256] = { 0 };
+		char SentBuffer[256] = { 0 };
+		char recievedBuffer2[256] = { 0 };
+		char SentBuffer2[256] = { 0 };
+		size_t j;
+
+		for (j = 0; j < m_sendSize; j++)
+			snprintf(&SentBuffer[3 * j], sizeof(SentBuffer) - (3 * j + 1), " %02X", m_sendBuffer[j]);
+		for (j = 0; j < receivedSize; j++)
+			snprintf(&recievedBuffer[3 * j], sizeof(recievedBuffer) - (3 * j + 1), " %02X", rxBuff1[j]);
+		LOG_MSG_STACK("sent Value1 (%zu)\n%s\n, Received Value1(%zu)\n%s\n", m_sendSize, SentBuffer, receivedSize, recievedBuffer);
+
+		delete[] rxBuff1;
+
+		isSuccess &= CompareResultVsGoldenNat(
+			m_sendBuffer2, m_sendSize2,
+			rxBuff2, receivedSize2,
+			m_private_ip2, m_public_ip2,
+			m_private_port2, m_public_port2,
+			true);
+
+		for (j = 0; j < m_sendSize2; j++)
+			snprintf(&SentBuffer2[3 * j], sizeof(SentBuffer2) - (3 * j + 1), " %02X", m_sendBuffer2[j]);
+		for (j = 0; j < receivedSize2; j++)
+			snprintf(&recievedBuffer2[3 * j], sizeof(recievedBuffer2) - (3 * j + 1), " %02X", rxBuff2[j]);
+		LOG_MSG_STACK("sent Value2 (%zu)\n%s\n, Received Value2(%zu)\n%s\n", m_sendSize2, SentBuffer2, receivedSize2, recievedBuffer2);
+
+		delete[] rxBuff2;
+
+		return isSuccess;
+	}
+};
+
+/*---------------------------------------------------------------------------------*/
+/* Test018: Multi PDN dst NAT test with identical private IPs and different ports  */
+/*---------------------------------------------------------------------------------*/
+class IpaNatBlockTest018 : public IpaNatBlockTest004
+{
+public:
+	IpaNatBlockTest018()
+	{
+		m_name = "IpaNatBlockTest018";
+		m_description =
+		"NAT block test 018 - Multi PDN dst NAT test with identical private IPs\
+		1. Generate and commit three routing tables (two are used). \
+			Each table contains a single \"bypass\" rule (all data goes to output pipe 0, 1  and 2 (accordingly)) \
+		2. Generate and commit two filtering rule: (DST & Mask Match). \
+			- action go to dst NAT \
+			  All DST_IP == (192.23.22.1 & 0.255.255.255)traffic goes to NAT block \
+			  All DST_IP == (195.23.22.1 & 0.255.255.255)traffic goes to NAT block - not releveant for this test\
+		3. generate and commit two NAT rules:\
+			private ip 194.23.22.1 --> public ip 192.23.22.1 && port 9050\
+			private ip 194.23.22.1 --> public ip 192.23.22.1 && port 9051";
+		m_private_ip2 = m_private_ip;
+	}
+};
+
 static class IpaNatBlockTest001 IpaNatBlockTest001;//single PDN src NAT test
 static class IpaNatBlockTest002 IpaNatBlockTest002;//single PDN dst NAT test
 static class IpaNatBlockTest003 IpaNatBlockTest003;//multi PDN (tuple) src NAT test
@@ -3163,4 +4267,12 @@ static class IpaNatBlockTest007 IpaNatBlockTest007;//hashable routing rule with 
 static class IpaNatBlockTest008 IpaNatBlockTest008;//Multi PDN src NAT test match PDN by input from filtering block
 static class IpaNatBlockTest009 IpaNatBlockTest009;//single PDN src NAT rule deletion test
 static class IpaNatBlockTest010 IpaNatBlockTest010;//single PDN dst NAT rule deletion test
+static class IpaNatBlockTest011 IpaNatBlockTest011;//Multi PDN src NAT - MAX number of PDNs test
+static class IpaNatBlockTest012 IpaNatBlockTest012;//Single PDN dst NAT test expansion table usage
+static class IpaNatBlockTest013 IpaNatBlockTest013;//Single PDN dst NAT test expansion table delete test
+static class IpaNatBlockTest014 IpaNatBlockTest014;//single PDN src NAT zero PDN test
+static class IpaNatBlockTest015 IpaNatBlockTest015;//single PDN src NAT test - send two packets that will hit the same rule
+static class IpaNatBlockTest016 IpaNatBlockTest016;//single PDN dst NAT test - send two packets that will hit the same rule
+static class IpaNatBlockTest017 IpaNatBlockTest017;//multi PDN (tuple) src NAT test - identical private IPs different ports
+static class IpaNatBlockTest018 IpaNatBlockTest018;//multi PDN (tuple) dst NAT test - identical private IPs different ports
 
