@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2014-2016, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2014-2017, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -6418,9 +6418,11 @@ public:
 		char SentBuffer[256] = {0};
 		size_t j;
 		for(j = 0; j < m_sendSize; j++)
-			sprintf(&SentBuffer[3*j], " %02X", m_sendBuffer[j]);
+			snprintf(&SentBuffer[3*j], sizeof(SentBuffer) - 3 * j,
+				" %02X", m_sendBuffer[j]);
 		for(j = 0; j < receivedSize; j++)
-			sprintf(&recievedBuffer[3*j], " %02X", rxBuff1[j]);
+			snprintf(&recievedBuffer[3*j], sizeof(recievedBuffer) - 3 * j,
+				" %02X", rxBuff1[j]);
 		printf("Expected Value1 (%zu)\n%s\n, Received Value1(%zu)\n%s\n",m_sendSize,SentBuffer,receivedSize,recievedBuffer);
 
 		delete[] rxBuff1;
