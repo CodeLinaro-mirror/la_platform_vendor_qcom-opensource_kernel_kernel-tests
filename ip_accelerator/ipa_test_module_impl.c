@@ -3927,8 +3927,8 @@ int configure_system_20(void)
 				  ipa_bam_or_gsi_hdl);
 
 
-if (res)
-	goto fail;
+	if (res)
+		goto fail;
 
 	/* Connect Tx BAM-DMA -> IPA */
 	/* Prepare an endpoint configuration structure */
