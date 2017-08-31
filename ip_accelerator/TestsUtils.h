@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2014-2016, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2014-2017, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -511,6 +511,11 @@ enum ipa_nat_en_type {
 	IPA_DST_NAT,
 };
 
+enum ipa_ipv6ct_en_type {
+	IPA_BYPASS_IPV6CT,
+	IPA_ENABLE_IPV6CT,
+};
+
 enum ipa_mode_type {
 	IPA_BASIC,
 	IPA_ENABLE_FRAMING_HDLC,
@@ -545,6 +550,10 @@ enum hdr_total_len_or_pad_type {
 
 struct ipa_ep_cfg_nat {
 	enum ipa_nat_en_type nat_en;
+};
+
+struct ipa_ep_cfg_conn_track {
+	enum ipa_ipv6ct_en_type conn_track_en;
 };
 
 struct ipa_ep_cfg_hdr {
@@ -630,6 +639,7 @@ struct ipa_ep_cfg_seq {
  */
 struct test_ipa_ep_cfg {
 	struct ipa_ep_cfg_nat nat;
+	struct ipa_ep_cfg_conn_track conn_track;
 	struct ipa_ep_cfg_hdr hdr;
 	struct ipa_ep_cfg_hdr_ext hdr_ext;
 	struct ipa_ep_cfg_mode mode;
