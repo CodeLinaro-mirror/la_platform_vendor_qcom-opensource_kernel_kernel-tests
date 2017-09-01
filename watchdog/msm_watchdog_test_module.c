@@ -204,7 +204,8 @@ static void sec_wdog_bite_work(struct work_struct *work)
 				of_machine_is_compatible("qcom,msm8909") ||
 				of_machine_is_compatible("qcom,msm8920") ||
 				of_machine_is_compatible("qcom,msm8952") ||
-				of_machine_is_compatible("qcom,mdm9607");
+				of_machine_is_compatible("qcom,mdm9607") ||
+				of_machine_is_compatible("qcom,mdm9650");
 	if (rc)
 		sec_wdog_virt = ioremap(REG_MPM2_8916_WDOG_BASE, SZ_4K);
 	else
