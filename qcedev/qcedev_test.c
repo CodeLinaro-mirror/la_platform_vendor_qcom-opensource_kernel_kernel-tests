@@ -2685,8 +2685,11 @@ static int performance_test(void)
 	printf("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\n");
 	fp = fopen("test.txt", "w+");
 	if (!fp) {
-		printf("Could not open test.txt file, errno: %d\n", errno);
-		return -errno;
+		fp = fopen("/data/test.txt", "w+");
+		if(!fp) {
+			printf("Could not open test.txt file, errno: %d\n", errno);
+			return -errno;
+		}
 	}
 	printf("\n\nRunning Performance Test......\n");
 	printf("\nCipher Performance Test");
