@@ -306,8 +306,8 @@ static long memory_prof_test_ioctl(struct file *file, unsigned cmd, unsigned lon
 
 		if (copy_to_user((void __user *)arg, &args,
 					sizeof(struct mp_alloc_pages_args))) {
-			kfree(new);
 			__free_pages(new->page, args.order);
+			kfree(new);
 			return -EFAULT;
 		}
 

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2014-2016, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2014-2017, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -266,6 +266,7 @@ bool TestManager::Run(vector<string> testSuiteList, vector<string> testNameList)
 			continue;
 
 		printf("\n\nExecuting test %s\n", test->m_name.c_str());
+		printf("Description: %s\n", test->m_description.c_str());
 
 		printf("Setup()\n");
 		begin_test_clk = clock();
