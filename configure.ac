@@ -158,9 +158,6 @@ ENABLE_KERNEL_TEST([hrtimer],[include the hrtimer test (default=yes)])
 # ktime
 ENABLE_KERNEL_TEST([ktime],[include the ktime test (default=yes)])
 
-#swp
-ENABLE_KERNEL_TEST([swp],[include the swp test (default=yes)])
-
 # ipi
 ENABLE_KERNEL_TEST([ipi],[include the ipi test (default=yes)])
 
@@ -225,7 +222,6 @@ AC_CONFIG_FILES([
 	ip_accelerator/ipanat/src/Makefile
 	hrtimer/Makefile
 	ktime/Makefile
-	swp/Makefile
 	ipi/Makefile
 	page-nom/Makefile
 	modsign/Makefile
