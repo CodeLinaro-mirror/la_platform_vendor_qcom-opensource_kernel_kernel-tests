@@ -62,9 +62,6 @@ endif
 if USEHRTIMER
 BUILD_TEST += hrtimer
 endif
-if USESWP
-BUILD_TEST += swp
-endif
 if USEMODSIGN
 BUILD_TEST += modsign
 endif
