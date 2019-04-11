@@ -1,4 +1,5 @@
 ifneq (,$(filter $(QCOM_BOARD_PLATFORMS),$(TARGET_BOARD_PLATFORM)))
+ifeq ($(TARGET_BOARD_PLATFORM),msm8909_512)
 ifneq (,$(filter arm aarch64 arm64, $(TARGET_ARCH)))
 ifneq ($(wildcard kernel/include/soc/qcom/glink.h),)
 LOCAL_PATH := $(call my-dir)
@@ -20,6 +21,7 @@ LOCAL_MODULE_TAGS := optional debug
 LOCAL_MODULE_PATH := $(TARGET_OUT_DATA)/kernel-tests
 include $(BUILD_PREBUILT)
 
+endif
 endif
 endif
 endif
